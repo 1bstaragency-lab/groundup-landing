@@ -9,6 +9,7 @@
  * Env: ANTHROPIC_API_KEY
  */
 import type { Handler } from '@netlify/functions'
+import { toV2 } from './_shared/v2Adapter'
 import Anthropic from '@anthropic-ai/sdk'
 
 const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY ?? ''
@@ -21,7 +22,7 @@ const CORS = {
 
 const IDEA_PLATFORMS = ['TikTok', 'Twitter', 'YouTube']
 
-export const handler: Handler = async (event) => {
+const handler: Handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' }
   if (event.httpMethod !== 'POST')   return { statusCode: 405, headers: CORS, body: 'Method not allowed' }
 
@@ -79,3 +80,5 @@ Tailor it to the creator's niche. 1-2 sentences, punchy, no preamble, no markdow
       body: JSON.stringify({ ok: false, error: String(err) }) }
   }
 }
+
+export default toV2(handler)

@@ -1,0 +1,1 @@
+ALTER TABLE "portal_clients" ADD COLUMN "password_hash" text;

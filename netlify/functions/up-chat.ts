@@ -1,4 +1,5 @@
 import type { Handler } from '@netlify/functions'
+import { toV2 } from './_shared/v2Adapter'
 import Anthropic from '@anthropic-ai/sdk'
 import { createClient } from '@supabase/supabase-js'
 
@@ -119,7 +120,7 @@ interface ConvMessage {
   content: string
 }
 
-export const handler: Handler = async (event) => {
+const handler: Handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' }
   if (event.httpMethod !== 'POST') return { statusCode: 405, headers: CORS, body: 'Method not allowed' }
 
@@ -274,3 +275,5 @@ function extractTasks(text: string): { cleaned: string; tasks: string[] } {
   const cleaned = text.replace(/<up_tasks>[\s\S]*?<\/up_tasks>/, '').trim()
   return { cleaned, tasks }
 }
+
+export default toV2(handler)

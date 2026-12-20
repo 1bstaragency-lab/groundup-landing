@@ -16,6 +16,7 @@
  *   SUPABASE_SERVICE_ROLE_KEY
  */
 import type { Handler, HandlerEvent } from '@netlify/functions'
+import { toV2 } from './_shared/v2Adapter'
 import Anthropic from '@anthropic-ai/sdk'
 import { createClient } from '@supabase/supabase-js'
 
@@ -218,7 +219,7 @@ Never repeat the same opener you used in your last check-in.`
   return { sent: ok, text }
 }
 
-export const handler: Handler = async (event: HandlerEvent) => {
+const handler: Handler = async (event: HandlerEvent) => {
   if (!ANTHROPIC_KEY || !BLOOIO_KEY || !SUPABASE_URL || !SUPABASE_KEY) {
     console.warn('[up-checkin] missing env vars — skipping')
     return { statusCode: 200, body: 'Not configured' }
@@ -228,9 +229,13 @@ export const handler: Handler = async (event: HandlerEvent) => {
   const anthropic = new Anthropic({ apiKey: ANTHROPIC_KEY })
 
   // ─── Manual single-user trigger (test from settings) ───────────────────
+  // Scheduled runs arrive as a POST with a { next_run } body. Those fall
+  // through to the hourly dispatcher below; only manual triggers stop here.
+  let body: { userId?: string; test?: boolean; next_run?: string } = {}
   if (event.httpMethod === 'POST') {
-    let body: { userId?: string; test?: boolean } = {}
     try { body = JSON.parse(event.body ?? '{}') } catch { /* noop */ }
+  }
+  if (event.httpMethod === 'POST' && !body.next_run) {
     if (!body.userId) return { statusCode: 400, body: 'userId required' }
 
     const { data } = await supabase
@@ -285,3 +290,5 @@ export const handler: Handler = async (event: HandlerEvent) => {
     body: JSON.stringify({ enrolled: users.length, due: due.length, sent: sentCount }),
   }
 }
+
+export default toV2(handler)

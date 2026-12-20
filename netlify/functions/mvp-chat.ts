@@ -25,6 +25,7 @@
  *   ANTHROPIC_API_KEY
  */
 import type { Handler } from '@netlify/functions'
+import { toV2 } from './_shared/v2Adapter'
 import Anthropic from '@anthropic-ai/sdk'
 
 const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY ?? ''
@@ -109,7 +110,7 @@ telling them to go do it manually:
   the next step — never info you can't use.`
 }
 
-export const handler: Handler = async (event) => {
+const handler: Handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' }
   if (event.httpMethod !== 'POST')   return { statusCode: 405, headers: CORS, body: 'Method not allowed' }
 
@@ -168,3 +169,5 @@ export const handler: Handler = async (event) => {
     }
   }
 }
+
+export default toV2(handler)
