@@ -8,9 +8,10 @@ import { LiquidButton } from '../ui/liquid-glass-button'
 interface LoginFormProps {
   onSuccess: () => void
   onSwitchToSignUp: () => void
+  emailRedirectPath?: "/client" | "/dashboard"
 }
 
-export function LoginForm({ onSuccess, onSwitchToSignUp }: LoginFormProps) {
+export function LoginForm({ onSuccess, onSwitchToSignUp, emailRedirectPath = "/dashboard" }: LoginFormProps) {
   const { signIn, resendVerificationEmail } = useAuth()
   const navigate = useNavigate()
   const [formData, setFormData] = useState({ email: '', password: '' })
@@ -24,18 +25,22 @@ export function LoginForm({ onSuccess, onSwitchToSignUp }: LoginFormProps) {
   async function handleResend() {
     if (!formData.email || resending) return
     setResending(true)
-    const { error: err } = await resendVerificationEmail(formData.email)
+    const { error: err } = await resendVerificationEmail(formData.email.trim(), emailRedirectPath)
     setResending(false)
     if (!err) setResent(true)
+    else setError(err)
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (loading) return
     setError(null)
+    setNeedsVerify(false)
+    setResent(false)
     setLoading(true)
 
     const { error: signInError, mustChangePassword } = await signIn({
-      email: formData.email,
+      email: formData.email.trim(),
       password: formData.password,
     })
 
@@ -101,6 +106,7 @@ export function LoginForm({ onSuccess, onSwitchToSignUp }: LoginFormProps) {
           <input
             type="email"
             placeholder="Email address"
+            aria-label="Email address" autoComplete="email"
             required
             value={formData.email}
             onChange={e => setFormData({ ...formData, email: e.target.value })}
@@ -117,6 +123,7 @@ export function LoginForm({ onSuccess, onSwitchToSignUp }: LoginFormProps) {
           <input
             type={showPassword ? 'text' : 'password'}
             placeholder="Password"
+            aria-label="Password" autoComplete="current-password"
             required
             value={formData.password}
             onChange={e => setFormData({ ...formData, password: e.target.value })}
@@ -124,6 +131,7 @@ export function LoginForm({ onSuccess, onSwitchToSignUp }: LoginFormProps) {
           />
           <button
             type="button"
+            aria-label={showPassword ? "Hide password" : "Show password"}
             onClick={() => setShowPassword(v => !v)}
             className="absolute right-4 top-1/2 -translate-y-1/2 text-white/20 hover:text-white/60 transition-colors"
           >

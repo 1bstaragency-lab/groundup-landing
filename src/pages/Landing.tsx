@@ -553,7 +553,7 @@ function LandingPage() {
           ))}
         </div>
         <div className="hidden md:flex items-center gap-4">
-          <button onClick={() => navigate('/login')} className="font-black text-[11px] uppercase tracking-widest cursor-pointer hover:opacity-60 transition-opacity" style={{ color: DIM }}>
+          <button onClick={() => navigate('/client/login')} className="font-black text-[11px] uppercase tracking-widest cursor-pointer hover:opacity-60 transition-opacity" style={{ color: DIM }}>
             Sign In
           </button>
           <button onClick={openGetStarted} className="px-5 py-2.5 rounded-full font-black text-[11px] uppercase tracking-widest cursor-pointer" style={{ background: GOLD, color: INK }}>
@@ -600,7 +600,7 @@ function LandingPage() {
               <button
                 className="flex-1 py-3.5 rounded-2xl font-black text-[11px] uppercase tracking-widest"
                 style={{ border: `1px solid ${FAINT}`, color: INK }}
-                onClick={() => { navigate('/login'); setMobileNavOpen(false) }}
+                onClick={() => { navigate('/client/login'); setMobileNavOpen(false) }}
               >
                 Sign In
               </button>
