@@ -17,6 +17,8 @@ const LandingPage       = lazy(() => import('./pages/Landing'));
 const PricingStandalone = lazy(() => import('./pages/PricingStandalone'));
 const NetworkStandalone  = lazy(() => import('./pages/NetworkStandalone'));
 const ClientDashboard    = lazy(() => import('./pages/ClientDashboard'));
+const ClientPortal       = lazy(() => import('./pages/portal/ClientPortal'));
+const PortalAdmin        = lazy(() => import('./pages/portal/PortalAdmin'));
 const AppPageV1         = lazy(() => import('./pages/AppPageV1'));
 const AppPageV2         = lazy(() => import('./pages/AppPageV2'));
 const PrivacyPolicy     = lazy(() => import('./pages/PrivacyPolicy'));
@@ -119,6 +121,10 @@ function App() {
           <Route path="/pricing" element={<PricingStandalone />} />
           <Route path="/network" element={<NetworkStandalone />} />
           <Route path="/client/:slug" element={<ClientDashboard />} />
+          {/* Client campaign portal (budget → build → invoice → tracking) + its admin */}
+          <Route path="/portal" element={<ClientPortal />} />
+          <Route path="/portal/signup" element={<ClientPortal />} />
+          <Route path="/portal/admin" element={<PortalAdmin />} />
           <Route path="/app" element={<AppPageV2 />} />
           <Route path="/app-v1" element={<AppPageV1 />} />
           <Route path="/app-v2" element={<AppPageV2 />} />

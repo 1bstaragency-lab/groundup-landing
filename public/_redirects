@@ -23,6 +23,10 @@
 /join/*           /index.html   200
 /contact          /index.html   200
 /admin            /index.html   200
+/portal           /index.html   200
+/portal/admin     /index.html   200
+/portal/signup    /index.html   200
+/client/*         /index.html   200
 /creators         /index.html   200
 /privacy          /index.html   200
 /waitlist         /index.html   200

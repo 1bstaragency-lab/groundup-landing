@@ -21,6 +21,7 @@
  * artist_preferences).
  */
 import type { Handler } from '@netlify/functions'
+import { toV2 } from './_shared/v2Adapter'
 import Anthropic from '@anthropic-ai/sdk'
 import { createClient } from '@supabase/supabase-js'
 import { detectPlatform, scrapeByPlatform, type Platform, type ScrapeResult } from './_shared/platformScrape'
@@ -45,7 +46,7 @@ const URL_FIELD: Record<Platform, 'spotify_url' | 'soundcloud_url' | 'youtube_ur
   youtube:    'youtube_url',
 }
 
-export const handler: Handler = async (event) => {
+const handler: Handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' }
   if (event.httpMethod !== 'POST')   return { statusCode: 405, headers: CORS, body: 'Method not allowed' }
 
@@ -197,3 +198,5 @@ export const handler: Handler = async (event) => {
     }),
   }
 }
+
+export default toV2(handler)

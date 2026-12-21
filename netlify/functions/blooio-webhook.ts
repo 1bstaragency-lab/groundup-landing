@@ -15,6 +15,7 @@
  *   https://<your-site>.netlify.app/.netlify/functions/blooio-webhook
  */
 import type { Handler } from '@netlify/functions'
+import { toV2 } from './_shared/v2Adapter'
 import Anthropic from '@anthropic-ai/sdk'
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
@@ -77,7 +78,7 @@ interface BlooioInbound {
   body?:    string   // alternate field name
 }
 
-export const handler: Handler = async (event) => {
+const handler: Handler = async (event) => {
   const params = event.queryStringParameters ?? {}
 
   // ─── ?simulate=1 — inject a fake inbound message, bypass sig check ──────────
@@ -1087,3 +1088,5 @@ async function sendBlooio(to: string, text: string, attachments?: string[]) {
     console.error('[blooio-webhook] Network error:', err)
   }
 }
+
+export default toV2(handler)
