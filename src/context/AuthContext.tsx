@@ -44,6 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       id: session.user.id,
       email: session.user.email ?? '',
       artistName: session.user.user_metadata?.artist_name,
+      mustChangePassword: session.user.user_metadata?.must_change_password === true,
+      emailConfirmed: Boolean(session.user.email_confirmed_at),
     };
   }
 
@@ -87,11 +89,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEmailJustConfirmed(false);
   }
 
-  async function signUp({ email, password, artistName }: SignUpCredentials) {
+  async function signUp({ email, password, artistName, emailRedirectPath = "/dashboard" }: SignUpCredentials) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { artist_name: artistName } },
+      options: { data: { artist_name: artistName }, emailRedirectTo: `${window.location.origin}${emailRedirectPath}` },
     });
 
     if (error) return { error: error.message };
@@ -117,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch { /* noop */ }
     }
 
-    return { error: null };
+    return { error: null, needsEmailConfirmation: !data.session };
   }
 
   async function signIn({ email, password }: SignInCredentials) {
@@ -144,8 +146,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error ? error.message : null };
   }
 
-  async function resendVerificationEmail(email: string) {
-    const { error } = await supabase.auth.resend({ type: 'signup', email });
+  async function resendVerificationEmail(email: string, redirectPath: "/client" | "/dashboard" = "/dashboard") {
+    const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${window.location.origin}${redirectPath}` } });
     return { error: error ? error.message : null };
   }
 

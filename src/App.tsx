@@ -16,6 +16,8 @@ import './App.css';
 const LandingPage       = lazy(() => import('./pages/Landing'));
 const PricingStandalone = lazy(() => import('./pages/PricingStandalone'));
 const NetworkStandalone  = lazy(() => import('./pages/NetworkStandalone'));
+const ClientAccess = lazy(() => import('./pages/client/ClientAccess').then(m => ({ default: m.ClientAccess })));
+const AccountSection = lazy(() => import('./pages/dashboard/AccountSection').then(m => ({ default: m.AccountSection })));
 const ClientDashboard    = lazy(() => import('./pages/ClientDashboard'));
 const AppPageV1         = lazy(() => import('./pages/AppPageV1'));
 const AppPageV2         = lazy(() => import('./pages/AppPageV2'));
@@ -78,18 +80,19 @@ function AuthLoader() {
 }
 
 // Guard: redirect to /login if not authenticated
-function RequireAuth({ children }: { children: React.ReactNode }) {
+function RequireAuth({ children, loginTo = "/login" }: { children: React.ReactNode; loginTo?: string }) {
   const { user, loading } = useAuth();
   if (loading) return <AuthLoader />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to={loginTo} replace />;
+  if (user.mustChangePassword) return <Navigate to="/reset-password" replace />;
   return <>{children}</>;
 }
 
 // Guard: redirect to /dashboard if already authenticated
-function RedirectIfAuthed({ children }: { children: React.ReactNode }) {
+function RedirectIfAuthed({ children, destination = "/dashboard" }: { children: React.ReactNode; destination?: string }) {
   const { user, loading } = useAuth();
   if (loading) return <AuthLoader />;
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <Navigate to={user.mustChangePassword ? "/reset-password" : destination} replace />;
   return <>{children}</>;
 }
 
@@ -118,6 +121,9 @@ function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/pricing" element={<PricingStandalone />} />
           <Route path="/network" element={<NetworkStandalone />} />
+          <Route path="/client" element={<RequireAuth loginTo="/client/login"><Navigate to="/dashboard/account" replace /></RequireAuth>} />
+          <Route path="/client/signup" element={<RedirectIfAuthed destination="/dashboard/account"><ClientAccess mode="signup" /></RedirectIfAuthed>} />
+          <Route path="/client/login" element={<RedirectIfAuthed destination="/dashboard/account"><ClientAccess mode="login" /></RedirectIfAuthed>} />
           <Route path="/client/:slug" element={<ClientDashboard />} />
           <Route path="/app" element={<AppPageV2 />} />
           <Route path="/app-v1" element={<AppPageV1 />} />
@@ -160,6 +166,7 @@ function App() {
             }
           >
             <Route index element={<Navigate to="home" replace />} />
+            <Route path="account" element={<AccountSection />} />
             <Route path="home" element={<HomeSection />} />
             <Route path="rollouts" element={<RolloutsSection />} />
             <Route path="analytics" element={<AnalyticsSection />} />
