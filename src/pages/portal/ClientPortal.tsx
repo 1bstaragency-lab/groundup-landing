@@ -158,6 +158,7 @@ function Dashboard({ client }: { client: PortalClient }) {
   const [tab, setTab] = useState<Tab>('build');
   const [campaigns, setCampaigns] = useState<PortalCampaign[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [campaignError, setCampaignError] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<number | null>(null);
   const userPickedTab = useRef(false);
   const pickTab = (t: Tab) => { userPickedTab.current = true; setTab(t); };
@@ -167,8 +168,9 @@ function Dashboard({ client }: { client: PortalClient }) {
     try {
       const { campaigns } = await api<{ campaigns: PortalCampaign[] }>('/api/portal/campaigns');
       setCampaigns(campaigns);
+      setCampaignError(null);
       return campaigns;
-    } catch { return null; } finally { setRefreshing(false); }
+    } catch { setCampaignError('We couldn’t refresh your campaigns. Please try again.'); return null; } finally { setRefreshing(false); }
   }, []);
 
   // Initial load: land on "My campaigns" if they already have one.
@@ -189,7 +191,8 @@ function Dashboard({ client }: { client: PortalClient }) {
       <div className="flex flex-wrap items-end justify-between gap-6 mb-8">
         <div>
           <p className="text-[#FFD700] text-[10px] font-black uppercase tracking-[0.25em] mb-2">{client.company || client.name}</p>
-          <h1 className="font-black tracking-tighter text-3xl sm:text-4xl">Welcome, {client.name.split(' ')[0]}</h1>
+          <h1 className="font-black tracking-tighter text-3xl sm:text-5xl">Your sound. <span className="text-[#FFD700] font-normal italic" style={{ fontFamily: '\"Instrument Serif\", Georgia, serif' }}>Your next move.</span></h1>
+          <p className="text-white/50 text-sm mt-3">Welcome, {client.name.split(' ')[0]}. Bring your creators, marketing, and campaign updates together.</p>
         </div>
         <nav className="flex p-1 rounded-full bg-white/[0.04] border border-white/10">
           {([['build', 'Build a campaign', <LayoutGrid size={13} key="b" />], ['campaigns', `My campaigns${campaigns?.length ? ` (${campaigns.length})` : ''}`, <Megaphone size={13} key="c" />]] as const).map(([id, label, icon]) => (
@@ -204,10 +207,20 @@ function Dashboard({ client }: { client: PortalClient }) {
         </nav>
       </div>
 
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8" aria-label="Your marketing overview">
+        {[
+          { label: 'Your campaigns', value: campaigns?.length },
+          { label: 'In progress', value: campaigns?.filter(c => ['kickoff', 'outreach', 'production', 'live', 'reporting'].includes(c.status)).length },
+          { label: 'Creator selections', value: campaigns?.reduce((sum, c) => sum + c.items.filter(i => i.kind === 'influencer').length, 0) },
+          { label: 'Efforts requested', value: campaigns?.reduce((sum, c) => sum + c.items.filter(i => i.kind === 'service').length, 0) },
+        ].map(stat => <div key={stat.label} className="rounded-2xl border border-white/10 p-4 bg-white/[0.02]"><p className="font-black text-2xl">{stat.value ?? '—'}</p><p className="text-white/50 text-[10px] font-bold uppercase tracking-widest mt-1">{stat.label}</p></div>)}
+      </div>
+      {campaignError && <div role="alert" className="mb-6 rounded-2xl border border-[#FFD700]/25 p-4 text-sm text-white/70">{campaignError} <button onClick={loadCampaigns} disabled={refreshing} className="text-[#FFD700] underline ml-2">{refreshing ? 'Refreshing…' : 'Retry campaigns'}</button></div>}
+
       {tab === 'build' ? (
         <Builder client={client} onSubmitted={async (id) => { await loadCampaigns(); setFocusId(id); pickTab('campaigns'); }} />
       ) : (
-        <CampaignList campaigns={campaigns} refreshing={refreshing} onRefresh={loadCampaigns} focusId={focusId} onNew={() => pickTab('build')} />
+        campaignError && !campaigns ? null : <CampaignList campaigns={campaigns} refreshing={refreshing} onRefresh={loadCampaigns} focusId={focusId} onNew={() => pickTab('build')} />
       )}
     </>
   );
@@ -218,13 +231,13 @@ function Dashboard({ client }: { client: PortalClient }) {
 // ─────────────────────────────────────────────────────────────────────────────
 type DragPayload = { kind: 'influencer' | 'service'; id: string };
 const PRESETS = [350, 1000, 2500, 5000, 10000];
-const PLATFORMS = ['All', 'TikTok', 'Instagram', 'Twitter', 'Spotify', 'YouTube', 'SoundCloud'];
 
 function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (id: number) => void }) {
   const [budget, setBudget] = useState(1000);
   const [budgetText, setBudgetText] = useState('1000');
   const [customOpen, setCustomOpen] = useState(false);
   const [catalog, setCatalog] = useState<{ influencers: CatalogInfluencer[]; services: MarketingService[] } | null>(null);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [selected, setSelected] = useState<CampaignItem[]>([]);
   const [title, setTitle] = useState('');
   const [goals, setGoals] = useState('');
@@ -233,9 +246,21 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
   const [err, setErr] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
-  useEffect(() => {
-    api<{ influencers: CatalogInfluencer[]; services: MarketingService[] }>('/api/portal/catalog').then(setCatalog).catch(() => setCatalog({ influencers: [], services: [] }));
+  const loadCatalog = useCallback(async () => {
+    setCatalogError(null);
+    setCatalog(null);
+    try {
+      const data = await api<{ influencers: CatalogInfluencer[]; services: MarketingService[] }>('/api/portal/catalog');
+      if (!data || !Array.isArray(data.influencers) || !Array.isArray(data.services)) throw new Error('Invalid catalog');
+      setCatalog(data);
+    } catch (e) {
+      setCatalogError(e instanceof ApiError && e.status === 401
+        ? 'Your session expired. Sign in again to browse the creator network.'
+        : 'We couldn’t load the creator network and marketing efforts. Please try again.');
+    }
   }, []);
+
+  useEffect(() => { void loadCatalog(); }, [loadCatalog]);
 
   const selectedKeys = useMemo(() => new Set(selected.map(s => `${s.kind}:${s.id}`)), [selected]);
 
@@ -243,10 +268,10 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
     if (!catalog || selectedKeys.has(`${p.kind}:${p.id}`)) return;
     if (p.kind === 'influencer') {
       const i = catalog.influencers.find(x => x.id === p.id);
-      if (i) setSelected(s => [...s, { kind: 'influencer', id: i.id, name: i.name, detail: `${i.handle} · ${i.platform} · ${fmtCompact(i.followers)}` }]);
+      if (i) setSelected(s => s.some(x => x.kind === 'influencer' && x.id === i.id) ? s : [...s, { kind: 'influencer', id: i.id, name: i.name, detail: `${i.handle} · ${i.platform} · ${fmtCompact(i.followers)}` }]);
     } else {
       const s = catalog.services.find(x => x.id === p.id);
-      if (s) setSelected(cur => [...cur, { kind: 'service', id: s.id, name: s.name, detail: s.category }]);
+      if (s) setSelected(cur => cur.some(x => x.kind === 'service' && x.id === s.id) ? cur : [...cur, { kind: 'service', id: s.id, name: s.name, detail: s.category }]);
     }
   }
   const remove = (key: string) => setSelected(s => s.filter(x => `${x.kind}:${x.id}` !== key));
@@ -342,7 +367,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
         </Card>
 
         {/* ── Catalog ── */}
-        <Catalog catalog={catalog} selectedKeys={selectedKeys} onAdd={add} />
+        <Catalog catalog={catalog} error={catalogError} onRetry={loadCatalog} selectedKeys={selectedKeys} onAdd={add} />
       </div>
 
       {/* ── Campaign drop zone ── */}
@@ -405,127 +430,112 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-function Catalog({ catalog, selectedKeys, onAdd }: {
+function Catalog({ catalog, error, onRetry, selectedKeys, onAdd }: {
   catalog: { influencers: CatalogInfluencer[]; services: MarketingService[] } | null;
+  error: string | null;
+  onRetry: () => void;
   selectedKeys: Set<string>;
   onAdd: (p: DragPayload) => void;
 }) {
   const [view, setView] = useState<'influencers' | 'services'>('influencers');
   const [q, setQ] = useState('');
   const [platform, setPlatform] = useState('All');
+  const [category, setCategory] = useState('All');
+  const [sort, setSort] = useState('followers');
   const [limit, setLimit] = useState(36);
+  const platforms = useMemo(() => [...new Set(catalog?.influencers.map(i => i.platform) ?? [])].sort(), [catalog]);
+  const categories = useMemo(() => [...new Set(catalog?.services.map(s => s.category) ?? [])].sort(), [catalog]);
 
   const influencers = useMemo(() => {
-    if (!catalog) return [];
     const needle = q.trim().toLowerCase();
-    return catalog.influencers
+    return (catalog?.influencers ?? [])
       .filter(i => platform === 'All' || i.platform === platform)
       .filter(i => !needle || `${i.name} ${i.handle} ${i.niche} ${i.location} ${i.category ?? ''}`.toLowerCase().includes(needle))
-      .sort((a, b) => b.followers - a.followers);
-  }, [catalog, q, platform]);
+      .sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'engagement' ? b.engagementRate - a.engagementRate : b.followers - a.followers);
+  }, [catalog, q, platform, sort]);
+  const services = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return (catalog?.services ?? []).filter(s => category === 'All' || s.category === category)
+      .filter(s => !needle || `${s.name} ${s.category} ${s.description}`.toLowerCase().includes(needle));
+  }, [catalog, q, category]);
 
   function dragStart(e: DragEvent, p: DragPayload) {
     e.dataTransfer.setData('text/plain', JSON.stringify(p));
     e.dataTransfer.effectAllowed = 'copy';
   }
+  function clearFilters() { setQ(''); setPlatform('All'); setCategory('All'); setLimit(36); }
+  const chip = (active: boolean) => `min-h-10 px-3 rounded-full text-[11px] font-bold border transition-colors ${active ? 'bg-[#FFD700] text-black border-[#FFD700]' : 'border-white/10 text-white/60 hover:text-white'}`;
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-        <div className="flex items-center gap-2">
-          <Users size={14} className="text-[#FFD700]" />
-          <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-white/60">2 · Browse and drag into your campaign</h2>
-        </div>
-        <div className="flex p-1 rounded-full bg-white/[0.04] border border-white/10">
-          {(['influencers', 'services'] as const).map(v => (
-            <button key={v} onClick={() => setView(v)}
-              className={`h-8 px-4 rounded-full text-[10px] font-black uppercase tracking-wider ${view === v ? 'bg-white text-black' : 'text-white/50 hover:text-white'}`}>
-              {v === 'influencers' ? `Influencers${catalog ? ` (${catalog.influencers.length})` : ''}` : 'Marketing efforts'}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {!catalog ? (
-        <div className="flex justify-center py-16"><Loader2 className="animate-spin text-white/30" size={18} /></div>
-      ) : view === 'services' ? (
-        <div className="grid sm:grid-cols-2 gap-3">
-          {catalog.services.map(s => {
-            const added = selectedKeys.has(`service:${s.id}`);
-            return (
-              <div key={s.id} draggable={!added} onDragStart={e => dragStart(e, { kind: 'service', id: s.id })}
-                className={`group p-4 rounded-2xl border transition-colors ${added ? 'border-[#FFD700]/30 bg-[#FFD700]/[0.04]' : 'border-white/10 bg-white/[0.02] hover:border-white/25 cursor-grab active:cursor-grabbing'}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2 min-w-0">
-                    <GripVertical size={14} className="text-white/20 mt-0.5 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-[#FFD700]/80 mb-1">{s.category}</p>
-                      <p className="font-bold text-sm">{s.name}</p>
-                      <p className="text-white/45 text-xs mt-1 leading-relaxed">{s.description}</p>
-                    </div>
-                  </div>
-                  <AddButton added={added} onClick={() => onAdd({ kind: 'service', id: s.id })} label={s.name} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+    <section id="portal-catalog" className="rounded-3xl border border-white/10 bg-white/[0.02] p-5 sm:p-6 scroll-mt-24">
+      <p className="text-[#FFD700] text-[10px] font-black uppercase tracking-[0.25em] mb-3">2 · The GrounduP network</p>
+      <h2 className="font-black text-2xl sm:text-3xl tracking-tight">The people. The push. <span className="text-[#FFD700] font-normal italic" style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}>Your pick.</span></h2>
+      <p className="text-white/50 text-sm leading-relaxed mt-3 mb-6">Choose creators and marketing efforts from the GrounduP catalog. Drag a card into your campaign or tap + to add it.</p>
+      {error ? (
+        <div role="alert" className="rounded-2xl border border-[#FFD700]/25 p-5 space-y-3"><p className="text-white/80 text-sm">{error}</p><button onClick={onRetry} className={btnGold}>Retry catalog</button><a href="/portal" className="text-xs text-white/60 ml-4 underline">Sign in again</a></div>
+      ) : !catalog ? (
+        <div role="status" className="flex justify-center items-center gap-3 py-16 text-white/50 text-sm"><Loader2 className="animate-spin" size={18} />Loading the GrounduP catalog…</div>
       ) : (
         <>
-          <div className="flex flex-wrap gap-3 mb-4">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30" />
-              <input className={`${inputCls} pl-10 h-10`} placeholder="Search by name, niche or city" value={q} onChange={e => { setQ(e.target.value); setLimit(36); }} />
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {PLATFORMS.map(p => (
-                <button key={p} onClick={() => { setPlatform(p); setLimit(36); }}
-                  className={`h-10 px-3 rounded-xl text-[11px] font-bold border transition-colors ${platform === p ? 'bg-white text-black border-white' : 'border-white/10 text-white/50 hover:text-white'}`}>
-                  {p === 'Twitter' ? 'X / Twitter' : p}
-                </button>
-              ))}
-            </div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6" aria-label="Catalog totals">
+            {[{ label: 'Creators', value: catalog.influencers.length }, { label: 'Marketing efforts', value: catalog.services.length }, { label: 'Platforms', value: platforms.length }].map(stat => (
+              <div key={stat.label} className="rounded-2xl border border-white/10 p-3 sm:p-4"><p className="text-2xl sm:text-3xl font-black tracking-tight">{stat.value}</p><p className="text-white/50 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mt-1">{stat.label}</p></div>
+            ))}
           </div>
-          {influencers.length === 0 ? (
-            <p className="text-white/40 text-sm py-10 text-center">No influencers match that search.</p>
-          ) : (
+          <div className="flex flex-wrap gap-2 mb-5" role="group" aria-label="Catalog type">
+            {(['influencers', 'services'] as const).map(v => (
+              <button key={v} onClick={() => { setView(v); clearFilters(); }} aria-pressed={view === v} className={chip(view === v)}>
+                {v === 'influencers' ? `Influencers (${catalog.influencers.length})` : `Marketing efforts (${catalog.services.length})`}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-3 mb-4">
+            <div className="relative flex-1 min-w-0">
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40" />
+              <input aria-label={view === 'influencers' ? 'Search influencers' : 'Search marketing efforts'} className={`${inputCls} pl-10 h-11`} placeholder={view === 'influencers' ? 'Name, handle, niche, or city' : 'Service, channel, or goal'} value={q} onChange={e => { setQ(e.target.value); setLimit(36); }} />
+            </div>
+            {view === 'influencers' && <select aria-label="Sort influencers" value={sort} onChange={e => { setSort(e.target.value); setLimit(36); }} className="max-w-full h-11 rounded-xl border border-white/10 bg-[#111] px-3 text-xs text-white/80"><option value="followers">Most followers</option><option value="engagement">Highest engagement</option><option value="name">Name A–Z</option></select>}
+          </div>
+          <div className="flex flex-wrap gap-2 mb-5" role="group" aria-label={view === 'influencers' ? 'Platform filters' : 'Marketing categories'}>
+            {view === 'influencers' ? ['All', ...platforms].map(p => (
+              <button key={p} onClick={() => { setPlatform(p); setLimit(36); }} aria-pressed={platform === p} className={chip(platform === p)}>{p === 'Twitter' ? 'X / Twitter' : p} <span className="opacity-60">{p === 'All' ? catalog.influencers.length : catalog.influencers.filter(i => i.platform === p).length}</span></button>
+            )) : ['All', ...categories].map(c => (
+              <button key={c} onClick={() => setCategory(c)} aria-pressed={category === c} className={chip(category === c)}>{c} <span className="opacity-60">{c === 'All' ? catalog.services.length : catalog.services.filter(s => s.category === c).length}</span></button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs text-white/50">
+            <p role="status">{view === 'influencers' ? `Showing ${Math.min(limit, influencers.length)} of ${influencers.length} creators` : `${services.length} marketing efforts`}</p>
+            {(q || platform !== 'All' || category !== 'All') && <button onClick={clearFilters} className="text-[#FFD700] underline underline-offset-4">Clear filters</button>}
+          </div>
+          {view === 'services' ? (
+            services.length === 0 ? <p className="text-white/50 text-sm py-10 text-center">No marketing efforts match. Try another search or clear your filters.</p> :
+            <div className="grid sm:grid-cols-2 gap-3">
+              {services.map(s => {
+                const added = selectedKeys.has(`service:${s.id}`);
+                return <article key={s.id} draggable={!added} onDragStart={e => dragStart(e, { kind: 'service', id: s.id })} className={`p-4 rounded-2xl border transition-colors ${added ? 'border-[#FFD700]/30 bg-[#FFD700]/[0.04]' : 'border-white/10 hover:border-[#FFD700]/35 cursor-grab active:cursor-grabbing'}`}>
+                  <div className="flex items-start gap-3"><Megaphone size={15} className="text-[#FFD700] mt-1 shrink-0" /><div className="flex-1 min-w-0"><p className="text-[9px] font-black uppercase tracking-widest text-[#FFD700]/80 mb-1">{s.category}</p><h3 className="font-bold text-sm">{s.name}</h3><p className="text-white/55 text-xs mt-2 leading-relaxed">{s.description}</p></div><AddButton added={added} onClick={() => onAdd({ kind: 'service', id: s.id })} label={s.name} /></div>
+                </article>;
+              })}
+            </div>
+          ) : influencers.length === 0 ? <p className="text-white/50 text-sm py-10 text-center">No influencers match that search.</p> : (
             <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
               {influencers.slice(0, limit).map(i => {
                 const added = selectedKeys.has(`influencer:${i.id}`);
-                return (
-                  <div key={i.id} draggable={!added} onDragStart={e => dragStart(e, { kind: 'influencer', id: i.id })}
-                    className={`p-4 rounded-2xl border transition-colors ${added ? 'border-[#FFD700]/30 bg-[#FFD700]/[0.04]' : 'border-white/10 bg-white/[0.02] hover:border-white/25 cursor-grab active:cursor-grabbing'}`}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-bold text-sm truncate">{i.name}</p>
-                        <p className="text-white/40 text-[11px] truncate">{i.handle}</p>
-                      </div>
-                      <AddButton added={added} onClick={() => onAdd({ kind: 'influencer', id: i.id })} label={i.name} />
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 mt-3">
-                      <Tag>{i.platform === 'Twitter' ? 'X' : i.platform}</Tag>
-                      {i.tier && <Tag>{i.tier}</Tag>}
-                      {i.category && <Tag>{i.category}</Tag>}
-                    </div>
-                    <p className="text-white/50 text-xs mt-2 truncate">{i.niche}</p>
-                    <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/5">
-                      <Stat label="Followers" value={fmtCompact(i.followers)} />
-                      <Stat label="Avg views" value={i.avgViews ? fmtCompact(i.avgViews) : '—'} />
-                      <Stat label="Engage" value={`${i.engagementRate}%`} />
-                    </div>
-                  </div>
-                );
+                return <article key={i.id} draggable={!added} onDragStart={e => dragStart(e, { kind: 'influencer', id: i.id })} className={`p-4 rounded-2xl border transition-colors ${added ? 'border-[#FFD700]/30 bg-[#FFD700]/[0.04]' : 'border-white/10 hover:border-[#FFD700]/35 cursor-grab active:cursor-grabbing'}`}>
+                  <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-bold text-sm truncate" title={i.name}>{i.name}</h3><p className="text-white/50 text-[11px] truncate" title={i.handle}>{i.handle}</p></div><AddButton added={added} onClick={() => onAdd({ kind: 'influencer', id: i.id })} label={i.name} /></div>
+                  <div className="flex flex-wrap gap-1.5 mt-3"><Tag>{i.platform === 'Twitter' ? 'X' : i.platform}</Tag>{i.tier && <Tag>{i.tier}</Tag>} {i.category && <Tag>{i.category}</Tag>}</div>
+                  <p className="text-white/55 text-xs mt-2 truncate" title={i.niche}>{i.niche}</p>
+                  {i.location && i.location !== '—' && <p className="text-white/40 text-[10px] mt-1">{i.location}</p>}
+                  <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/5"><Stat label="Followers" value={fmtCompact(i.followers)} /><Stat label="Avg views" value={i.avgViews ? fmtCompact(i.avgViews) : '—'} /><Stat label="Engage" value={`${i.engagementRate}%`} /></div>
+                </article>;
               })}
             </div>
           )}
-          {influencers.length > limit && (
-            <div className="flex justify-center mt-5">
-              <button className={btnGhost} onClick={() => setLimit(l => l + 36)}>Show more ({influencers.length - limit} left)</button>
-            </div>
-          )}
+          {view === 'influencers' && influencers.length > limit && <div className="flex justify-center mt-5"><button className={btnGhost} onClick={() => setLimit(l => l + 36)}>Show more ({influencers.length - limit} left)</button></div>}
+          <p className="text-white/40 text-[11px] leading-relaxed mt-6 pt-4 border-t border-white/10">Creator metrics are from the saved GrounduP roster. Selection is a campaign request; availability and placements are confirmed by the team.</p>
         </>
       )}
-    </Card>
+    </section>
   );
 }
 

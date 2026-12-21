@@ -14,29 +14,13 @@ import type { Config } from '@netlify/functions'
 import { eq } from 'drizzle-orm'
 import { db } from '../../db/index.js'
 import { portalCampaigns, portalClients, portalCustomRequests, portalUpdates, type CampaignItem } from '../../db/schema.js'
-import { INFLUENCERS } from '../../src/data/influencers'
-import { MARKETING_SERVICES, MAX_BUDGET, MIN_BUDGET } from '../../src/lib/portalShared'
+import { PORTAL_CATALOG, INFLUENCER_BY_ID, SERVICE_BY_ID } from './_shared/portalCatalog'
+import { MAX_BUDGET, MIN_BUDGET } from '../../src/lib/portalShared'
 import {
   CLIENT_COOKIE, clearCookie, clientSessionCookie, createInvoiceForCampaign, error, getSessionClient,
   generateAccessCode, hashAccessCode, hashPassword, json, loadCampaignsWithUpdates, readJson, str, syncPayments,
   verifyAccessCode, verifyPassword,
 } from './_shared/portal'
-
-const PUBLIC_INFLUENCERS = INFLUENCERS.map(i => ({
-  id: i.id,
-  name: i.name,
-  handle: i.handle,
-  platform: i.platform,
-  followers: i.followers,
-  tier: i.tier ?? null,
-  category: i.category ?? null,
-  niche: i.niche,
-  location: i.location,
-  avgViews: i.avgViews ?? null,
-  engagementRate: i.engagementRate,
-}))
-const INFLUENCER_BY_ID = new Map(PUBLIC_INFLUENCERS.map(i => [i.id, i]))
-const SERVICE_BY_ID = new Map(MARKETING_SERVICES.map(s => [s.id, s]))
 
 function shortNum(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
@@ -119,7 +103,7 @@ export default async (req: Request) => {
   }
 
   if (route === 'catalog' && method === 'GET') {
-    return json({ influencers: PUBLIC_INFLUENCERS, services: MARKETING_SERVICES })
+    return json(PORTAL_CATALOG)
   }
 
   if (route === 'campaigns' && method === 'GET') {
