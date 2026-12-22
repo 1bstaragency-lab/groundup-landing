@@ -15,6 +15,7 @@
  *   DELETE updates/:id
  *   PATCH  requests/:id { status }
  */
+import { SOUNDCLOUD_HOST_REFERENCES } from './_shared/soundcloudHosts'
 import { readDiscovery, saveDiscovery } from './_shared/creatorDiscovery'
 import type { Config } from '@netlify/functions'
 import { desc, eq } from 'drizzle-orm'
@@ -62,6 +63,7 @@ export default async (req: Request) => {
 
   if (!(await isAdmin(req))) return error(401, 'Not signed in')
 
+  if (route === 'soundcloud-hosts' && method === 'GET') return json({ references: SOUNDCLOUD_HOST_REFERENCES })
   if (route === 'creator-discovery' && method === 'GET') return json({ candidates: await readDiscovery() })
   if (route === 'creator-discovery' && method === 'PATCH') {
     const body = await readJson<{ handle: string; status: string; reviewed: boolean }>(req)

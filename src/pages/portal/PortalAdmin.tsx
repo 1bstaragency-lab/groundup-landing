@@ -47,7 +47,7 @@ export default function PortalAdmin() {
 const Spinner = () => <div className="flex justify-center py-32"><Loader2 className="animate-spin text-white/30" size={20} /></div>;
 
 // ─────────────────────────────────────────────────────────────────────────────
-type Tab = 'campaigns' | 'schedule' | 'clients' | 'requests' | 'discovery';
+type Tab = 'campaigns' | 'schedule' | 'clients' | 'requests' | 'discovery' | 'hosts';
 
 function Console() {
   const [data, setData] = useState<Overview | null>(null);
@@ -86,7 +86,7 @@ function Console() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <nav className="flex p-1 rounded-full bg-white/[0.04] border border-white/10">
-          {([['campaigns', 'Campaigns', <Megaphone size={13} key="a" />], ['schedule', 'Schedule', <CalendarClock size={13} key="s" />], ['clients', 'Clients', <Users size={13} key="b" />], ['requests', `Custom requests${newRequests ? ` (${newRequests})` : ''}`, <Inbox size={13} key="c" />], ['discovery', 'TikTok discovery', <Users size={13} key="d" />]] as const).map(([id, label, icon]) => (
+          {([['campaigns', 'Campaigns', <Megaphone size={13} key="a" />], ['schedule', 'Schedule', <CalendarClock size={13} key="s" />], ['clients', 'Clients', <Users size={13} key="b" />], ['requests', `Custom requests${newRequests ? ` (${newRequests})` : ''}`, <Inbox size={13} key="c" />], ['discovery', 'TikTok discovery', <Users size={13} key="d" />], ['hosts', 'SoundCloud hosts', <Users size={13} key="e" />]] as const).map(([id, label, icon]) => (
             <button key={id} onClick={() => setTab(id)}
               className={`inline-flex items-center gap-2 h-9 px-4 rounded-full text-[11px] font-black uppercase tracking-wider ${tab === id ? 'bg-[#FFD700] text-black' : 'text-white/50 hover:text-white'}`}>
               {icon}{label}
@@ -99,6 +99,7 @@ function Console() {
       {tab === 'schedule' && <ScheduleAgenda campaigns={data.campaigns} reload={load} onOpen={id => { setSelectedId(id); setTab('campaigns'); }} />}
       {tab === 'clients' && <Clients clients={data.clients} campaigns={data.campaigns} reload={load} />}
       {tab === 'discovery' && <CreatorDiscovery />}
+      {tab === 'hosts' && <SoundCloudHosts />}
       {tab === 'requests' && <Requests requests={data.requests} reload={load} />}
     </>
   );
@@ -396,7 +397,7 @@ function Requests({ requests, reload }: { requests: CustomRequest[]; reload: () 
   );
 }
 
-interface DiscoveryRow { handle: string; name: string; sourceUrl: string; bioExcerpt: string; businessEmail: string; foundAt: string; followers: number | null; status: string }
+interface DiscoveryRow { artist?: string; soundUrl?: string; postUrl?: string; postViews?: number | null; handle: string; name: string; sourceUrl: string; bioExcerpt: string; businessEmail: string; foundAt: string; followers: number | null; status: string }
 function CreatorDiscovery() {
   const [rows, setRows] = useState<DiscoveryRow[] | null>(null);
   const [error, setError] = useState('');
@@ -419,8 +420,25 @@ function CreatorDiscovery() {
     {rows?.map(r => <article key={r.handle} className="rounded-2xl border border-white/10 p-5 space-y-2">
       <h3 className="font-bold">{r.name} · @{r.handle}</h3><p className="text-xs text-white/60">{r.status} · Found {fmtDate(r.foundAt)} · Followers {r.followers ?? 'unknown'}</p>
       <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[#FFD700] underline">Open TikTok profile</a>
+      {r.artist && <p className="text-sm text-white/70">Artist sound · {r.artist} {r.postViews != null && `· ${r.postViews.toLocaleString()} post views`}</p>}
+      <div className="flex gap-4 text-sm text-[#FFD700] underline">{r.soundUrl && <a href={r.soundUrl} target="_blank" rel="noopener noreferrer">Open sound</a>}{r.postUrl && <a href={r.postUrl} target="_blank" rel="noopener noreferrer">Open top post</a>}</div>
       <p className="text-sm text-white/70">{r.bioExcerpt}</p><p className="text-sm">Business contact: {r.businessEmail}</p>
       <div className="flex gap-3"><button disabled={busy} className={btnGold} onClick={() => review(r.handle, 'approved')}>Approve after checking</button><button disabled={busy} className={btnGhost} onClick={() => review(r.handle, 'rejected')}>Reject</button></div>
     </article>)}
+  </section>;
+}
+
+function SoundCloudHosts() {
+  const [links, setLinks] = useState<string[] | null>(null);
+  const [error, setError] = useState('');
+  const load = useCallback(async () => {
+    try { const data = await api<{ references: string[] }>('/api/portal-admin/soundcloud-hosts'); setLinks(data.references); setError(''); }
+    catch { setError('Could not load host references.'); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  return <section className="space-y-4"><h2 className="text-xl font-black">SoundCloud hosts</h2>
+    <p className="text-sm text-white/60">Recommended references for underground and cloud rap. Check each host before adding to a campaign.</p>
+    {error && <p role="alert">{error} <button onClick={load} className={btnGhost}>Retry</button></p>}
+    <ul className="grid sm:grid-cols-2 gap-2">{links?.map(url => <li key={url}><a className="block rounded-xl border border-white/10 p-3 text-sm text-[#FFD700] underline break-all" href={url} target="_blank" rel="noopener noreferrer">{url}</a></li>)}</ul>
   </section>;
 }

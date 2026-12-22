@@ -3,6 +3,8 @@ import { db } from '../../../db/index.js'
 import { portalSettings } from '../../../db/schema.js'
 import type { CatalogInfluencer } from '../../../src/lib/portalApi'
 
+// Edit this list to expand the weekly artist search.
+export const DISCOVERY_ARTISTS = ['Playboi Carti', 'Lil Uzi Vert', 'Nettspend', 'Baby Osama', 'OsamaSon', 'Sixbill']
 export interface DiscoveryCandidate {
   handle: string
   name: string
@@ -35,6 +37,11 @@ export function validCandidate(value: unknown): value is Omit<DiscoveryCandidate
   const v = value as Record<string, unknown>
   if (typeof v.handle !== 'string' || !/^[a-zA-Z0-9_.]{2,24}$/.test(v.handle) || typeof v.name !== 'string' || !v.name.trim() || typeof v.bioExcerpt !== 'string' || typeof v.businessEmail !== 'string' || typeof v.sourceUrl !== 'string') return false
   try {
+    if (typeof v.artist !== 'string' || !DISCOVERY_ARTISTS.includes(v.artist) || typeof v.soundUrl !== 'string' || typeof v.postUrl !== 'string') return false
+    const sound = new URL(v.soundUrl)
+    const post = new URL(v.postUrl)
+    const tiktok = (u: URL) => u.protocol === 'https:' && ['www.tiktok.com', 'tiktok.com'].includes(u.hostname) && !u.username && !u.password
+    if (!tiktok(sound) || !/^\/music\/[^/]+/.test(sound.pathname) || !tiktok(post) || !post.pathname.toLowerCase().startsWith(`/@${v.handle.toLowerCase()}/video/`)) return false
     const url = new URL(v.sourceUrl)
     return ['www.tiktok.com', 'tiktok.com'].includes(url.hostname) && url.protocol === 'https:' && url.pathname.toLowerCase().replace(/\/$/, '') === `/@${v.handle.toLowerCase()}` &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.businessEmail) && v.bioExcerpt.toLowerCase().includes(v.businessEmail.toLowerCase()) && /business|collab|promo|inquir|contact|booking|mgmt|management/i.test(v.bioExcerpt) &&
