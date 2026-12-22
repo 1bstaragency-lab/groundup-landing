@@ -10,6 +10,8 @@
  *   POST /api/portal/campaigns        submit a campaign -> creates a Stripe invoice
  *   POST /api/portal/custom-request   $10k+ custom plan request
  */
+import { readPlan, savePlan } from './_shared/rolloutPlan'
+import { validPlan } from '../../src/lib/rolloutPlan'
 import type { Config } from '@netlify/functions'
 import { eq } from 'drizzle-orm'
 import { db } from '../../db/index.js'
@@ -84,6 +86,20 @@ export default async (req: Request) => {
 
   if (route === 'me' && method === 'GET') {
     return json({ client: { id: client.id, name: client.name, company: client.company, email: client.email } })
+  }
+
+  if (route === 'rollout-plan' && method === 'GET') {
+    return json({ plan: await readPlan(client.id) })
+  }
+  if (route === 'rollout-plan' && method === 'POST') {
+    const body = await readJson<unknown>(req)
+    if (!validPlan(body)) return error(400, 'Please check your planning answers.')
+    const plan = {
+      goal: body.goal.trim(), stage: body.stage, cadence: body.cadence, budget: body.budget,
+      channels: [...new Set(body.channels)], status: body.status, updatedAt: new Date().toISOString(),
+    }
+    await savePlan(client.id, plan)
+    return json({ plan })
   }
 
   if (route === 'catalog' && method === 'GET') {

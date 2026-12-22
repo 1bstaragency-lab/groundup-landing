@@ -15,6 +15,7 @@
  *   DELETE updates/:id
  *   PATCH  requests/:id { status }
  */
+import { allPlans } from './_shared/rolloutPlan'
 import { readHostAnalytics, saveHostAnalytics } from './_shared/soundcloudAnalytics'
 import { SOUNDCLOUD_HOST_REFERENCES } from './_shared/soundcloudHosts'
 import { readDiscovery, saveDiscovery } from './_shared/creatorDiscovery'
@@ -98,7 +99,7 @@ export default async (req: Request) => {
       createdAt: portalClients.createdAt, lastLoginAt: portalClients.lastLoginAt,
     }).from(portalClients).orderBy(desc(portalClients.createdAt))
     const requests = await db.select().from(portalCustomRequests).orderBy(desc(portalCustomRequests.createdAt))
-    return json({ clients, campaigns, requests })
+    return json({ clients, campaigns, requests, plans: await allPlans() })
   }
 
   // ── Clients ────────────────────────────────────────────────────────────────

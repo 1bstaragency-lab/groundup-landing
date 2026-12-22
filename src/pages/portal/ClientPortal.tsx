@@ -25,6 +25,8 @@ import {
 } from '../../lib/portalApi';
 import { InvoiceBanner, StageTracker, StatusPill, UpdatesTimeline } from '../../components/portal/CampaignTimeline';
 import { CampaignCatalog, type CatalogData, type DragPayload } from '../../components/portal/CampaignCatalog';
+import { RolloutWelcome } from '../../components/portal/RolloutWelcome';
+import type { RolloutPlan } from '../../lib/rolloutPlan';
 import { ClientSchedule } from '../../components/portal/CampaignSchedule';
 
 const inputCls = 'w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-sm outline-none focus:border-[#FFD700]/50 transition-colors placeholder:text-white/25';
@@ -140,6 +142,16 @@ function AuthScreen({ onDone }: { onDone: () => void }) {
 type Tab = 'build' | 'campaigns';
 
 function Dashboard({ client }: { client: PortalClient }) {
+  const [plan, setPlan] = useState<RolloutPlan | null>(null);
+  const [planOpen, setPlanOpen] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api<{ plan: RolloutPlan | null }>('/api/portal/rollout-plan').then(result => {
+      if (active) { setPlan(result.plan); setPlanOpen(!result.plan); }
+    }).catch(() => { /* Dashboard remains available if planning is offline. */ });
+    return () => { active = false; };
+  }, [client.id]);
+
   const [tab, setTab] = useState<Tab>('build');
   const [campaigns, setCampaigns] = useState<PortalCampaign[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -178,6 +190,7 @@ function Dashboard({ client }: { client: PortalClient }) {
           <p className="text-[#FFD700] text-[10px] font-black uppercase tracking-[0.25em] mb-2">{client.company || client.name}</p>
           <h1 className="font-black tracking-tighter text-3xl sm:text-5xl">Your sound. <span className="text-[#FFD700] font-normal italic" style={{ fontFamily: '\"Instrument Serif\", Georgia, serif' }}>Your next move.</span></h1>
           <p className="text-white/50 text-sm mt-3">Welcome, {client.name.split(' ')[0]}. Bring your creators, marketing, and campaign updates together.</p>
+          <button onClick={() => setPlanOpen(true)} className="text-[#FFD700] text-xs font-bold min-h-11 underline underline-offset-4">{plan?.status === 'complete' ? 'Edit your yearly plan' : 'Set up your yearly plan'}</button>
         </div>
         <nav className="flex p-1 rounded-full bg-white/[0.04] border border-white/10">
           {([['build', 'Build a campaign', <LayoutGrid size={13} key="b" />], ['campaigns', `My campaigns${campaigns?.length ? ` (${campaigns.length})` : ''}`, <Megaphone size={13} key="c" />]] as const).map(([id, label, icon]) => (
@@ -202,6 +215,7 @@ function Dashboard({ client }: { client: PortalClient }) {
       </div>
       {campaignError && <div role="alert" className="mb-6 rounded-2xl border border-[#FFD700]/25 p-4 text-sm text-white/70">{campaignError} <button onClick={loadCampaigns} disabled={refreshing} className="text-[#FFD700] underline ml-2">{refreshing ? 'Refreshing…' : 'Retry campaigns'}</button></div>}
 
+      {planOpen && <RolloutWelcome plan={plan} onClose={next => { setPlan(next); setPlanOpen(false); }} />}
       {tab === 'build' ? (
         <Builder client={client} onSubmitted={async (id) => { await loadCampaigns(); setFocusId(id); pickTab('campaigns'); }} />
       ) : (

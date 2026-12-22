@@ -1,0 +1,42 @@
+.rollout-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(540px, calc(100% - 24px));
+  max-height: min(90dvh, 820px);
+  border: 1px solid #ffffff26;
+  border-radius: 26px;
+  padding: 0;
+  color: white;
+  background: #111;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 24px 90px #000a;
+}
+.rollout-dialog::backdrop { background: #000a; backdrop-filter: blur(5px); }
+.rollout-content {
+  padding: clamp(18px, 4vw, 30px);
+  background: radial-gradient(ellipse at 10% 0%, #a66b0033, transparent 45%),
+    radial-gradient(ellipse at 90% 0%, #784bff35, transparent 42%), #111;
+  background-size: 130% 130%;
+  animation: rollout-gradient 12s ease-in-out infinite alternate;
+}
+@keyframes rollout-gradient {
+  from { background-position: 0% 0%; }
+  to { background-position: 100% 25%; }
+}
+.rollout-label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.rollout-label input, .rollout-label select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid #ffffff25;
+  background: #19191e;
+  color: white;
+  font-size: 16px;
+  font-weight: 400;
+}
+.rollout-label input:focus, .rollout-label select:focus { outline: 2px solid #ffd700; outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .rollout-content { animation: none; } }

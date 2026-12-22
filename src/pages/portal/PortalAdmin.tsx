@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { CalendarClock, Check, Copy, CreditCard, ExternalLink, Inbox, KeyRound, Loader2, LogOut, Megaphone, Plus, RefreshCw, Send, Trash2, Users } from 'lucide-react';
 import { ALL_STATUSES, STATUS_LABEL, formatUSD, groupBySection } from '../../lib/portalShared';
 import { api, ApiError, fmtDate, fmtDateTime, patch, post, type AdminClient, type CustomRequest, type PortalCampaign } from '../../lib/portalApi';
+import { suggestedQuarterlyRange, type RolloutPlan } from '../../lib/rolloutPlan';
 import { StageTracker, StatusPill, UpdatesTimeline } from '../../components/portal/CampaignTimeline';
 import { AdminLogin } from '../../components/portal/AdminLogin';
 import { ScheduleAgenda, ScheduleEditor } from '../../components/portal/CampaignSchedule';
@@ -16,7 +17,7 @@ const inputCls = 'w-full h-10 px-3.5 rounded-xl bg-white/[0.04] border border-wh
 const btnGold = 'inline-flex items-center justify-center gap-2 h-10 px-5 rounded-full bg-[#FFD700] text-black text-[11px] font-black uppercase tracking-widest disabled:opacity-40';
 const btnGhost = 'inline-flex items-center justify-center gap-2 h-9 px-4 rounded-full border border-white/10 text-white/70 hover:text-white hover:border-white/25 text-[11px] font-black uppercase tracking-widest disabled:opacity-40';
 
-interface Overview { clients: AdminClient[]; campaigns: PortalCampaign[]; requests: CustomRequest[] }
+interface Overview { clients: AdminClient[]; campaigns: PortalCampaign[]; requests: CustomRequest[]; plans?: Record<number, RolloutPlan> }
 
 export default function PortalAdmin() {
   const [authed, setAuthed] = useState<boolean | null>(null);
@@ -97,7 +98,7 @@ function Console() {
       </div>
       {tab === 'campaigns' && <Campaigns data={data} reload={load} selectedId={selectedId} setSelectedId={setSelectedId} />}
       {tab === 'schedule' && <ScheduleAgenda campaigns={data.campaigns} reload={load} onOpen={id => { setSelectedId(id); setTab('campaigns'); }} />}
-      {tab === 'clients' && <Clients clients={data.clients} campaigns={data.campaigns} reload={load} />}
+      {tab === 'clients' && <Clients clients={data.clients} campaigns={data.campaigns} plans={data.plans ?? {}} reload={load} />}
       {tab === 'discovery' && <CreatorDiscovery />}
       {tab === 'hosts' && <SoundCloudHosts />}
       {tab === 'requests' && <Requests requests={data.requests} reload={load} />}
@@ -295,7 +296,7 @@ function CampaignDetail({ c, client, reload }: { c: PortalCampaign; client?: Adm
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-function Clients({ clients, campaigns, reload }: { clients: AdminClient[]; campaigns: PortalCampaign[]; reload: () => Promise<void> }) {
+function Clients({ clients, campaigns, plans, reload }: { clients: AdminClient[]; campaigns: PortalCampaign[]; plans: Record<number, RolloutPlan>; reload: () => Promise<void> }) {
   const [form, setForm] = useState({ name: '', company: '', email: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -355,7 +356,19 @@ function Clients({ clients, campaigns, reload }: { clients: AdminClient[]; campa
               <tbody>
                 {clients.map(c => (
                   <tr key={c.id} className="border-t border-white/5">
-                    <td className="py-3 pr-4"><p className="font-bold">{c.company || c.name}</p>{c.company && <p className="text-white/40 text-xs">{c.name}</p>}</td>
+                    <td className="py-3 pr-4"><p className="font-bold">{c.company || c.name}</p>{c.company && <p className="text-white/40 text-xs">{c.name}</p>}
+                      {plans[c.id]?.status === 'complete' && <details className="mt-2 text-xs text-white/70 max-w-sm">
+                        <summary className="cursor-pointer text-[#FFD700] font-bold">Yearly planning details</summary>
+                        <div className="space-y-1 mt-2">
+                          <p>Goal · {plans[c.id].goal || 'Not shared'}</p>
+                          <p>Stage · {plans[c.id].stage || 'Not shared'}</p>
+                          <p>Releases · {plans[c.id].cadence || 'Not shared'}</p>
+                          <p>Annual range · {plans[c.id].budget || 'Not shared'}</p>
+                          <p>Channels · {plans[c.id].channels.join(', ') || 'Not shared'}</p>
+                          {suggestedQuarterlyRange(plans[c.id].budget) && <p>Equal quarterly planning range · {suggestedQuarterlyRange(plans[c.id].budget)} per quarter</p>}
+                        </div>
+                      </details>}
+                    </td>
                     <td className="py-3 pr-4 text-white/60">{c.email}</td>
                     <td className="py-3 pr-4 text-white/60">{campaigns.filter(x => x.clientId === c.id).length}</td>
                     <td className="py-3 pr-4 text-white/40 text-xs">{c.lastLoginAt ? fmtDateTime(c.lastLoginAt) : 'Never'}</td>
