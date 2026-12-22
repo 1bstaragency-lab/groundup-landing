@@ -4,6 +4,7 @@
  * marketing bundles that belong to it, and every account in our roster.
  * Cards can be dragged into the campaign or added with the + button.
  */
+import { tiltCampaignCard, resetCampaignCard } from './campaignTilt';
 import { useMemo, useState, type DragEvent, type ReactNode, type CSSProperties } from 'react';
 import { Check, ExternalLink, GripVertical, Loader2, Megaphone, Plus, Search } from 'lucide-react';
 import { CATALOG_SECTIONS, SECTION_LABEL, formatUSD, type CatalogSection } from '../../lib/portalShared';
@@ -26,7 +27,7 @@ const THEMES: Record<CatalogSection | 'all', { accent: string; background: strin
 };
 const themeStyle = (id: CatalogSection | 'all') => ({ '--channel': THEMES[id].accent }) as CSSProperties;
 
-const cardCls = (added: boolean) => `min-w-0 p-4 rounded-2xl border transition-colors ${added ? 'border-[var(--channel)] bg-white/[0.04]' : 'border-white/10 hover:border-[var(--channel)] cursor-grab active:cursor-grabbing'}`;
+const cardCls = (added: boolean) => `campaign-card min-w-0 p-4 rounded-2xl border transition-colors ${added ? 'border-[var(--channel)] bg-white/[0.04]' : 'border-white/10 hover:border-[var(--channel)] cursor-grab active:cursor-grabbing'}`;
 
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
@@ -160,7 +161,7 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd }
             {services.map(s => {
               const added = selectedKeys.has(`service:${s.id}`);
               return (
-                <article key={s.id} draggable={!added} onDragStart={e => dragStart(e, { kind: 'service', id: s.id })} style={themeStyle(s.section)} className={cardCls(added)}>
+                <article key={s.id} onPointerMove={tiltCampaignCard} onPointerLeave={resetCampaignCard} draggable={!added} onDragStart={e => dragStart(e, { kind: 'service', id: s.id })} style={themeStyle(s.section)} className={cardCls(added)}>
                   <div className="flex items-start gap-3">
                     <Megaphone size={15} className="text-[var(--channel)] mt-0.5 shrink-0" />
                     <div className="flex-1 min-w-0"><h5 className="font-bold text-sm">{s.name}</h5><p className="text-white/60 text-xs mt-1.5 leading-relaxed">{s.description}</p>
@@ -186,7 +187,7 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd }
             {shown.slice(0, limit).map(i => {
               const added = selectedKeys.has(`influencer:${i.id}`);
               return (
-                <article key={i.id} draggable={!added} onDragStart={e => dragStart(e, { kind: 'influencer', id: i.id })} style={themeStyle(i.section)} className={cardCls(added)}>
+                <article key={i.id} onPointerMove={tiltCampaignCard} onPointerLeave={resetCampaignCard} draggable={!added} onDragStart={e => dragStart(e, { kind: 'influencer', id: i.id })} style={themeStyle(i.section)} className={cardCls(added)}>
                   <div className="flex items-start gap-2">
                     <GripVertical size={14} className="text-white/25 mt-0.5 -ml-1.5 shrink-0" aria-hidden />
                     <div className="min-w-0 flex-1"><h5 className="font-bold text-sm truncate" title={i.name}>{i.name}</h5><p className="text-white/55 text-xs truncate" title={i.handle}>{i.handle}</p></div>

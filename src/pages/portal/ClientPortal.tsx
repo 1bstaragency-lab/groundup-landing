@@ -14,6 +14,7 @@ import {
   ArrowRight, Check, Crown, GripVertical, KeyRound, LayoutGrid, Loader2, LogOut, Megaphone, RefreshCw,
   Send, Users, Volume2, VolumeX, Wallet, X,
 } from 'lucide-react';
+import '../../components/portal/campaignMotion.css';
 import { playCampaignPop } from '../../lib/campaignFeedback';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabaseClient';
@@ -301,8 +302,19 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
   const pct = ((budget - MIN_BUDGET) / (MAX_BUDGET - MIN_BUDGET)) * 100;
 
   return (
-    <div className="grid lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] gap-6 items-start">
+    <div className="campaign-builder grid lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] gap-6 items-start">
       <div className="lg:col-span-2 min-w-0">
+        <div className="campaign-intro">
+          <div className="relative z-10 max-w-lg">
+            <p className="text-[#FFD700] text-[10px] font-black uppercase tracking-[.22em] mb-2">GrounduP Studio</p>
+            <h2 className="text-2xl sm:text-4xl font-black tracking-tighter text-white">Build your release campaign.</h2>
+            <p className="text-white/65 text-sm mt-2">Explore channels, add creators and shape your rollout.</p>
+          </div>
+          <div className="campaign-orbit" aria-hidden="true">
+            <span className="campaign-orbit-ring" /><span className="campaign-orbit-ring" /><span className="campaign-orbit-ring" />
+            <span className="campaign-orbit-core">G.</span>
+          </div>
+        </div>
         <div className="flex items-center justify-between gap-3 mb-4">
           <p className="text-white/60 text-sm">Curate your next release.</p>
           <button onClick={toggleSound} aria-pressed={soundEnabled} aria-label="Campaign sound effects" className="min-h-11 px-3 flex items-center gap-2 rounded-full border border-white/15 text-xs text-white/70">{soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}Sound {soundEnabled ? 'on' : 'off'}</button>
@@ -382,7 +394,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
           onDragOver={e => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false); }}
           onDrop={onDrop}
-          className={`scroll-mt-20 rounded-3xl border p-5 transition-colors ${dragOver ? 'border-[#FFD700] bg-[#FFD700]/[0.06]' : 'border-white/10 bg-white/[0.02]'}`}
+          className={`scroll-mt-20 rounded-3xl border p-5 transition-colors ${dragOver ? 'campaign-drop-active border-[#FFD700] bg-[#FFD700]/[0.06]' : 'border-white/10 bg-white/[0.02]'}`}
         >
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-black text-xl tracking-tight">3. Your campaign</h2>
@@ -404,7 +416,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
               {g.items.map(s => {
               const key = `${s.kind}:${s.id}`;
               return (
-                <div key={key} className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/5">
+                <div key={key} className="campaign-selected flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/5">
                   <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${s.kind === 'influencer' ? 'bg-[#60A5FA]/15 text-[#60A5FA]' : 'bg-[#FFD700]/15 text-[#FFD700]'}`}>
                     {s.kind === 'influencer' ? <Users size={13} /> : <Megaphone size={13} />}
                   </div>
