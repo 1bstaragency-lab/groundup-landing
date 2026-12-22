@@ -118,7 +118,7 @@ export default async (req: Request) => {
   }
 
   if (route === 'campaigns' && method === 'POST') {
-    const body = await readJson<{ title: string; budget: number; goals: string; releaseLink: string; items: { kind: string; id: string }[] }>(req)
+    const body = await readJson<{ title: string; budget: number; goals: string; releaseLink: string; soundClip?: { start: number; end: number; name: string } | null; items: { kind: string; id: string }[] }>(req)
     const title = str(body.title, 200)
     const budget = Math.round(Number(body.budget))
     if (!title) return error(400, 'Give your campaign a name.')
@@ -143,6 +143,14 @@ export default async (req: Request) => {
       }
     }
     if (items.length === 0) return error(400, 'Drag at least one influencer or marketing effort into your campaign.')
+    const clip = body.soundClip
+    if (clip && items.some(i => i.section === 'tiktok')) {
+      if (typeof clip.name !== 'string' || !Number.isFinite(clip.start) || !Number.isFinite(clip.end) ||
+          clip.start < 0 || clip.end > 600 || clip.end - clip.start < 0.4) return error(400, 'Invalid sound excerpt.')
+      const item = items.find(i => i.section === 'tiktok')!
+      item.detail = `${item.detail ?? ''} · Sound: ${str(clip.name, 150).replace(/[\r\n]/g, ' ')} (${clip.start.toFixed(1)}–${clip.end.toFixed(1)}s)`
+    }
+
 
     const [campaign] = await db.insert(portalCampaigns).values({
       clientId: client.id,

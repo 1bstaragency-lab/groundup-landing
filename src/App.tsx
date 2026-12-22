@@ -20,6 +20,7 @@ const NetworkStandalone  = lazy(() => import('./pages/NetworkStandalone'));
 const ClientAccess = lazy(() => import('./pages/client/ClientAccess').then(m => ({ default: m.ClientAccess })));
 const AccountSection = lazy(() => import('./pages/dashboard/AccountSection').then(m => ({ default: m.AccountSection })));
 const ClientDashboard    = lazy(() => import('./pages/ClientDashboard'));
+const StudioPreview = lazy(() => import('./pages/StudioPreview'));
 const ClientPortal       = lazy(() => import('./pages/portal/ClientPortal'));
 const PortalAdmin        = lazy(() => import('./pages/portal/PortalAdmin'));
 const AppPageV1         = lazy(() => import('./pages/AppPageV1'));
@@ -130,6 +131,7 @@ function App() {
           <Route path="/client/:slug" element={<ClientDashboard />} />
           {/* Client campaign portal (budget → build → invoice → tracking) + its admin */}
           <Route path="/portal" element={<ClientPortal />} />
+          <Route path="/studio-preview" element={<StudioPreview />} />
           <Route path="/portal/signup" element={<Navigate to="/client/signup" replace />} />
           <Route path="/portal/admin" element={<PortalAdmin />} />
           <Route path="/app" element={<AppPageV2 />} />
