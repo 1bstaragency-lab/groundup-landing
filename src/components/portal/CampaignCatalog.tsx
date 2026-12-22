@@ -5,7 +5,6 @@
  * Cards can be dragged into the campaign or added with the + button.
  */
 import { ChannelArtwork } from '../studio/ChannelArtwork';
-import { ChannelShelf } from '../studio/ChannelShelf';
 import { tiltCampaignCard, resetCampaignCard } from './campaignTilt';
 import { useMemo, useState, type DragEvent, type ReactNode, type CSSProperties } from 'react';
 import { Check, ExternalLink, GripVertical, Loader2, Megaphone, Plus, Search } from 'lucide-react';
@@ -97,14 +96,14 @@ function Bars({ title, rows }: { title: string; rows: { key: string; label: stri
   );
 }
 
-export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd }: {
+export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, section }: {
+  section: CatalogSection | 'all';
   catalog: CatalogData | null;
   error: string | null;
   onRetry: () => void;
   selectedKeys: Set<string>;
   onAdd: (p: DragPayload) => void;
 }) {
-  const [section, setSection] = useState<CatalogSection | 'all'>('tiktok');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('followers');
   const [limit, setLimit] = useState(PAGE);
@@ -119,7 +118,6 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd }
     .filter(s => section === 'all' || s.section === section)
     .filter(s => !needle || `${s.name} ${s.category} ${s.description}`.toLowerCase().includes(needle));
 
-  function pick(id: CatalogSection | 'all') { setSection(id); setQ(''); setLimit(PAGE); }
   function dragStart(e: DragEvent, p: DragPayload) {
     e.dataTransfer.setData('text/plain', JSON.stringify(p));
     e.dataTransfer.effectAllowed = 'copy';
@@ -131,10 +129,6 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd }
   return (
     <Shell>
       <div style={themeStyle(section)}>
-      <div className="campaign-editorial">
-        <ChannelShelf value={section} onChange={pick}/>
-        <div className="campaign-editorial-title"><span>GROUNDUP / RELEASE WORKSPACE</span><h2>Campaign builder.</h2></div>
-      </div>
 
       <h3 className="font-black text-xl tracking-tight text-[var(--channel)]">{meta?.label ?? 'Everything'}</h3>
       <p className="text-white/55 text-sm mt-1 mb-6">{meta?.blurb ?? 'The full roster and every marketing bundle in one list.'}</p>

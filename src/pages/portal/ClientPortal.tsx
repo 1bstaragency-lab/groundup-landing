@@ -18,13 +18,14 @@ import '../../components/portal/campaignMotion.css';
 import { playCampaignPop } from '../../lib/campaignFeedback';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabaseClient';
-import { MAX_BUDGET, MIN_BUDGET, formatUSD, groupBySection } from '../../lib/portalShared';
+import { MAX_BUDGET, MIN_BUDGET, formatUSD, groupBySection, type CatalogSection } from '../../lib/portalShared';
 import {
   api, ApiError, fmtCompact, fmtDate, post,
   type CampaignItem, type PortalCampaign, type PortalClient,
 } from '../../lib/portalApi';
 import { InvoiceBanner, StageTracker, StatusPill, UpdatesTimeline } from '../../components/portal/CampaignTimeline';
 import { CampaignCatalog, type CatalogData, type DragPayload } from '../../components/portal/CampaignCatalog';
+import { ChannelShelf } from '../../components/studio/ChannelShelf';
 import { SoundTrim, type SoundClip } from '../../components/studio/SoundTrim';
 import { RolloutWelcome } from '../../components/portal/RolloutWelcome';
 import type { RolloutPlan } from '../../lib/rolloutPlan';
@@ -318,22 +319,20 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
     } finally { setSubmitting(false); }
   }
 
+  const [channel, setChannel] = useState<CatalogSection | 'all'>('tiktok');
   const pct = ((budget - MIN_BUDGET) / (MAX_BUDGET - MIN_BUDGET)) * 100;
 
   return (
     <div className="campaign-builder grid lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] gap-6 items-start">
       <div className="lg:col-span-2 min-w-0">
-        <div className="campaign-intro">
-          <div className="relative z-10 max-w-lg">
-            <p className="text-[#FFD700] text-[10px] font-black uppercase tracking-[.22em] mb-2">GrounduP Studio</p>
-            <h2 className="text-2xl sm:text-4xl font-black tracking-tighter text-white">Build your release campaign.</h2>
-            <p className="text-white/65 text-sm mt-2">Explore channels, add creators and shape your rollout.</p>
+        <header className="campaign-cover">
+          <ChannelShelf value={channel} onChange={setChannel}/>
+          <div className="campaign-cover-heading">
+            <p className="campaign-cover-kicker">GROUNDUP / RELEASE WORKSPACE</p>
+            <h2>Campaign builder.</h2>
+            <p>Explore channels, add creators and shape your rollout.</p>
           </div>
-          <div className="campaign-orbit" aria-hidden="true">
-            <span className="campaign-orbit-ring" /><span className="campaign-orbit-ring" /><span className="campaign-orbit-ring" />
-            <img className="campaign-orbit-core" src="/gu-icon.png" alt="" />
-          </div>
-        </div>
+        </header>
         <div className="flex items-center justify-between gap-3 mb-4">
           <p className="text-white/60 text-sm">Curate your next release.</p>
           <button onClick={toggleSound} aria-pressed={soundEnabled} aria-label="Campaign sound effects" className="min-h-11 px-3 flex items-center gap-2 rounded-full border border-white/15 text-xs text-white/70">{soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}Sound {soundEnabled ? 'on' : 'off'}</button>
@@ -403,7 +402,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
 
       {/* Keep the catalog beside the drop zone; only the catalog scrolls. */}
       <div data-lenis-prevent className={`${mobilePanel === 'catalog' ? 'block' : 'hidden'} lg:block min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto rounded-3xl overscroll-contain pb-20 lg:pb-0`}>
-        <CampaignCatalog catalog={catalog} error={catalogError} onRetry={loadCatalog} selectedKeys={selectedKeys} onAdd={add} />
+        <CampaignCatalog key={channel} section={channel} catalog={catalog} error={catalogError} onRetry={loadCatalog} selectedKeys={selectedKeys} onAdd={add} />
       </div>
 
       {/* ── Campaign drop zone ── */}

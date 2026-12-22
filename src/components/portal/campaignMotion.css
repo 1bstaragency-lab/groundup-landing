@@ -137,3 +137,33 @@
 .campaign-editorial-title span { font-size: 9px; font-weight: 800; letter-spacing: .16em; }
 .campaign-editorial-title h2 { font-size: clamp(32px, 5.2vw, 76px); font-weight: 900; letter-spacing: -.075em; line-height: 1.02; margin: 3px 0 0; }
 .campaign-card button { border-radius: 999px; }
+
+/* The portal's opening cover follows the artwork strip and oversized type. */
+.campaign-cover {
+  background: #f7f6f2;
+  color: #11110f;
+  border-radius: 20px;
+  padding: clamp(12px, 2vw, 24px);
+  margin-bottom: 22px;
+  overflow: hidden;
+}
+.campaign-cover .channel-shelf { margin: 0 -3px; }
+.campaign-cover .channel-shelf button { flex: 1 0 90px; background: #22221f; color: #f7f6f2; }
+.campaign-cover .channel-shelf button .channel-artwork,
+.campaign-cover .channel-shelf-star { height: clamp(52px, 7vw, 104px); }
+.campaign-cover .channel-shelf button[aria-pressed=true] { border-color: #d5aa16; }
+.campaign-cover-heading { padding: clamp(14px, 2vw, 28px) 0 4px; }
+.campaign-cover-kicker { font-size: 10px; font-weight: 800; letter-spacing: .15em; }
+.campaign-cover-heading h2 {
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-size: clamp(38px, 8.8vw, 132px);
+  font-weight: 900;
+  letter-spacing: -.085em;
+  line-height: .92;
+  margin: 7px 0 12px;
+}
+.campaign-cover-heading > p:last-child { font-size: clamp(13px, 1.2vw, 17px); color: #48483f; }
+@media (max-width: 600px) {
+  .campaign-cover { border-radius: 15px; padding: 10px; }
+  .campaign-cover-heading h2 { font-size: clamp(36px, 10vw, 60px); }
+}
