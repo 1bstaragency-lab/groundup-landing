@@ -35,6 +35,7 @@ type MenuItem = {
 }
 
 const MENU_ITEMS: MenuItem[] = [
+  { id: "account", label: "Client Account", icon: Settings, mobileShow: false, isMain: true },
   // ── Core MVP — the 6 pillars ───────────────────────────────────────────────
   { id: "home",        label: "Dashboard",          icon: Home,         mobileShow: true,  isMain: true },
   { id: "rollouts",    label: "Releases",           icon: CdRocketIcon, mobileShow: true,  isMain: true },
@@ -169,12 +170,10 @@ export function DashboardShell({ children }: DashboardShellProps) {
             <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity" style={{ background: 'linear-gradient(135deg, rgba(184,134,11,0.08), transparent)' }} />
             <div className="relative flex items-center gap-3 mb-3">
               <Zap size={14} style={{ color: GOLDD }} />
-              <span className="font-black text-[10px] uppercase tracking-widest">Growth Plan</span>
+              <span className="font-black text-[10px] uppercase tracking-widest">{profile ? `${profile.plan_tier || 'free'} Plan` : 'Your Plan'}</span>
             </div>
-            <p className="relative text-[10px] font-medium leading-relaxed mb-4" style={{ color: DIM }}>35 credits remaining this month.</p>
-            <div className="relative w-full h-1 rounded-full overflow-hidden" style={{ background: 'rgba(var(--dash-fg),0.08)' }}>
-              <div className="h-full w-2/3" style={{ background: GOLD }} />
-            </div>
+            <p className="relative text-[10px] font-medium leading-relaxed mb-4" style={{ color: DIM }}>Manage your account and access details.</p>
+            <button onClick={() => navigate('/dashboard/account')} className="relative text-[10px] font-bold underline underline-offset-4" style={{ color: GOLDD }}>View account</button>
           </div>
         </div>
       </aside>

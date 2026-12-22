@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { PORTAL_CATALOG } from '../netlify/functions/_shared/portalCatalog'
 import { INFLUENCERS } from '../src/data/influencers'
-import { MARKETING_SERVICES } from '../src/lib/portalShared'
+import { CATALOG_SECTIONS, MARKETING_SERVICES } from '../src/lib/portalShared'
 
 // All API calls are mocked: these checks never create accounts or Stripe invoices.
 test.beforeEach(async ({ page }) => {
@@ -27,51 +27,51 @@ test('catalog preserves every source creator and marketing effort without contac
   }
 })
 
-test('full creator catalog is visible and platform filters use source counts', async ({ page }) => {
+const sections = (page: import('@playwright/test').Page) => page.getByRole('group', { name: 'Catalog sections' })
+
+test('every catalog entry sits in exactly one section with its own analytics', async ({ page }) => {
   await page.goto('/portal')
-  await expect(page.getByRole('button', { name: 'Influencers (253)', exact: true })).toBeVisible()
-  const platforms = [...new Set(INFLUENCERS.map(i => i.platform))]
-  expect(platforms).toHaveLength(6)
-  for (const platform of platforms) {
-    const label = platform === 'Twitter' ? 'X / Twitter' : platform
-    const count = INFLUENCERS.filter(i => i.platform === platform).length
-    await page.getByRole('group', { name: 'Platform filters' }).getByRole('button', { name: `${label} ${count}`, exact: true }).click()
-    await expect(page.getByRole('status')).toContainText(`of ${count} creators`)
+  let total = 0
+  for (const section of CATALOG_SECTIONS) {
+    const accounts = PORTAL_CATALOG.influencers.filter(i => i.section === section.id)
+    const services = MARKETING_SERVICES.filter(s => s.section === section.id)
+    total += accounts.length + services.length
+    await sections(page).getByRole('button', { name: `${section.label} ${accounts.length + services.length}`, exact: true }).click()
+    await expect(page.getByRole('heading', { name: section.label, exact: true })).toBeVisible()
+    for (const s of services) await expect(page.getByRole('heading', { name: s.name, exact: true })).toBeVisible()
+    if (accounts.length) {
+      await expect(page.getByRole('status')).toContainText(`of ${accounts.length}`)
+      await expect(page.getByRole('group', { name: 'Section analytics' })).toContainText('Combined followers')
+    } else await expect(page.getByRole('group', { name: 'Section analytics' })).toHaveCount(0)
   }
+  expect(total).toBe(INFLUENCERS.length + MARKETING_SERVICES.length)
 })
 
-test('all saved marketing efforts can be selected and selection survives filters', async ({ page }) => {
+test('cards drag into the campaign and selection survives switching sections', async ({ page }) => {
   await page.goto('/portal')
-  await page.getByRole('button', { name: 'Marketing efforts (8)', exact: true }).click()
-  for (const service of MARKETING_SERVICES) {
-    await page.getByRole('button', { name: `Add ${service.name}`, exact: true }).click()
-  }
-  await expect(page.getByText('8 selected', { exact: true })).toBeVisible()
-  await page.getByRole('group', { name: 'Marketing categories' }).getByRole('button', { name: 'Ads 1', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Paid Social Ads', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Playlist Pitching', exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(page.getByRole('button', { name: 'Playlist Pitching added', exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: 'Remove Playlist Pitching', exact: true }).click()
-  await expect(page.getByText('7 selected', { exact: true })).toBeVisible()
-})
-
-test('creators beyond the initial page are searchable and add only once', async ({ page }) => {
-  await page.goto('/portal')
-  const creator = INFLUENCERS[INFLUENCERS.length - 1]
-  await page.getByRole('textbox', { name: 'Search influencers' }).fill(creator.handle)
-  await page.getByRole('button', { name: `Add ${creator.name}`, exact: true }).click()
-  await expect(page.getByRole('button', { name: `${creator.name} added`, exact: true })).toBeDisabled()
+  const drop = page.locator('#your-campaign')
+  await page.locator('article', { hasText: 'TikTok UGC Sound Push' }).dragTo(drop)
+  await expect(page.getByText('1 selected', { exact: true })).toBeVisible()
+  await sections(page).getByRole('button', { name: /^Spotify playlists/ }).click()
+  await page.locator('article', { hasText: 'Rap Nation' }).first().dragTo(drop)
+  await expect(page.getByText('2 selected', { exact: true })).toBeVisible()
+  await expect(drop.getByRole('heading', { name: 'TikTok influencers (1)' })).toBeVisible()
+  await expect(drop.getByRole('heading', { name: 'Spotify playlists (1)' })).toBeVisible()
+  await page.getByRole('button', { name: 'Remove TikTok UGC Sound Push', exact: true }).click()
   await expect(page.getByText('1 selected', { exact: true })).toBeVisible()
 })
 
-test('service search has an empty state and can recover', async ({ page }) => {
+test('search covers the whole roster, adds once and recovers from no results', async ({ page }) => {
   await page.goto('/portal')
-  await page.getByRole('button', { name: 'Marketing efforts (8)' }).click()
-  await page.getByRole('textbox', { name: 'Search marketing efforts' }).fill('no-such-service')
-  await expect(page.getByText('No marketing efforts match.', { exact: false })).toBeVisible()
-  await page.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(page.getByRole('heading', { name: 'TikTok UGC Sound Push', exact: true })).toBeVisible()
+  await sections(page).getByRole('button', { name: /^Everything/ }).click()
+  const creator = INFLUENCERS[INFLUENCERS.length - 1]
+  await page.getByRole('textbox', { name: 'Search this section' }).fill(creator.handle)
+  await page.getByRole('button', { name: `Add ${creator.name}`, exact: true }).click()
+  await expect(page.getByRole('button', { name: `${creator.name} added`, exact: true })).toBeDisabled()
+  await expect(page.getByText('1 selected', { exact: true })).toBeVisible()
+  await page.getByRole('textbox', { name: 'Search this section' }).fill('no-such-thing')
+  await page.getByRole('button', { name: 'Clear search' }).click()
+  await expect(page.getByRole('status')).toContainText(`of ${INFLUENCERS.length}`)
 })
 
 test('catalog failure offers retry rather than an empty roster', async ({ page }) => {
@@ -80,10 +80,10 @@ test('catalog failure offers retry rather than an empty roster', async ({ page }
     ? route.fulfill({ status: 503, json: { error: 'Unavailable' } })
     : route.fulfill({ json: PORTAL_CATALOG }))
   await page.goto('/portal')
-  await expect(page.getByRole('alert')).toContainText('couldn’t load the creator network')
+  await expect(page.getByRole('alert')).toContainText('couldn’t load')
   fails = false
   await page.getByRole('button', { name: 'Retry catalog' }).click()
-  await expect(page.getByRole('button', { name: 'Influencers (253)' })).toBeVisible()
+  await expect(sections(page)).toBeVisible()
 })
 
 test('campaign history failures show a retry action', async ({ page }) => {
@@ -96,7 +96,7 @@ test('campaign history failures show a retry action', async ({ page }) => {
 test('mobile portal retains the existing black and yellow theme and fits the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/portal')
-  await page.getByRole('button', { name: 'Marketing efforts (8)' }).click()
+  await expect(sections(page)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await expect(page.getByRole('heading', { name: 'TikTok UGC Sound Push', exact: true })).toBeVisible()
 })
@@ -109,7 +109,7 @@ test('saved campaign efforts populate the overview and remain visible in history
     items: [
       { kind: 'influencer', id: INFLUENCERS[0].id, name: INFLUENCERS[0].name },
       ...MARKETING_SERVICES.map(s => ({ kind: 'service', id: s.id, name: s.name })),
-    ], updates: [],
+    ], updates: [], schedule: [],
   }] } }))
   await page.goto('/portal')
   await expect(page.getByRole('heading', { name: 'Existing release campaign', exact: true })).toBeVisible()

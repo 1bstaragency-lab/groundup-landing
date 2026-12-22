@@ -7,9 +7,9 @@
  */
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'crypto'
 import Stripe from 'stripe'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { db } from '../../../db/index.js'
-import { portalCampaigns, portalClients, portalSettings, portalUpdates } from '../../../db/schema.js'
+import { portalCampaigns, portalClients, portalSchedule, portalSettings, portalUpdates } from '../../../db/schema.js'
 import { formatUSD } from '../../../src/lib/portalShared'
 
 export const CLIENT_COOKIE = 'gu_portal'
@@ -119,6 +119,48 @@ export async function isAdmin(req: Request): Promise<boolean> {
   return (await verify(getCookie(req, ADMIN_COOKIE))) === 'admin'
 }
 
+/** Rejects a function call unless it carries a valid admin session. */
+export function requireAdmin(handler: (req: Request) => Promise<Response>) {
+  return async (req: Request): Promise<Response> =>
+    (await isAdmin(req)) ? handler(req) : error(401, 'Not signed in')
+}
+
+/**
+ * Finds or creates the portal client for a website account. The email must be
+ * verified: that is what makes it safe to attach a login our team set up earlier.
+ * Returns 'unavailable' when the account service can't be reached.
+ */
+export async function clientForSupabaseToken(token: string): Promise<{ id: number } | 'invalid' | 'unavailable'> {
+  const url = process.env.VITE_SUPABASE_URL
+  const key = process.env.VITE_SUPABASE_ANON_KEY
+  if (!url || !key) return 'unavailable'
+  let res: Response
+  try {
+    res = await fetch(`${url}/auth/v1/user`, { headers: { apikey: key, Authorization: `Bearer ${token}` } })
+  } catch { return 'unavailable' }
+  if (res.status >= 500 || res.status === 429) return 'unavailable'
+  if (!res.ok) return 'invalid'
+  const user = await res.json() as { id?: string; email?: string; email_confirmed_at?: string | null; user_metadata?: { artist_name?: unknown } }
+  const email = str(user.email, 320).toLowerCase()
+  if (!user.id || !email || !user.email_confirmed_at) return 'invalid'
+
+  const seen = { lastLoginAt: new Date() }
+  const [known] = await db.update(portalClients).set(seen)
+    .where(eq(portalClients.supabaseUserId, user.id)).returning({ id: portalClients.id })
+  if (known) return known
+
+  const artist = str(user.user_metadata?.artist_name, 200)
+  await db.insert(portalClients).values({
+    name: artist || email.split('@')[0], company: artist, email, supabaseUserId: user.id,
+    // Random until an admin issues a code; this client signs in with their account.
+    accessCodeHash: hashAccessCode(generateAccessCode()), ...seen,
+  }).onConflictDoNothing()
+  await db.update(portalClients).set({ supabaseUserId: user.id, ...seen })
+    .where(and(eq(portalClients.email, email), isNull(portalClients.supabaseUserId)))
+  const [client] = await db.select({ id: portalClients.id }).from(portalClients).where(eq(portalClients.supabaseUserId, user.id))
+  return client ?? 'invalid'
+}
+
 export function checkAdminPassword(password: string): 'ok' | 'wrong' | 'not_configured' {
   const expected = process.env.PORTAL_ADMIN_PASSWORD
   if (!expected) return 'not_configured'
@@ -148,19 +190,6 @@ export function verifyAccessCode(code: string, stored: string): boolean {
   const [salt, hash] = stored.split(':')
   if (!salt || !hash) return false
   return safeEqual(scryptSync(normalizeCode(code), salt, 32).toString('hex'), hash)
-}
-
-/** Client-chosen passwords: hashed exactly as typed (no normalisation). */
-export function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex')
-  return `${salt}:${scryptSync(password, salt, 32).toString('hex')}`
-}
-
-export function verifyPassword(password: string, stored: string | null): boolean {
-  if (!stored) return false
-  const [salt, hash] = stored.split(':')
-  if (!salt || !hash) return false
-  return safeEqual(scryptSync(password, salt, 32).toString('hex'), hash)
 }
 
 // ── Stripe ───────────────────────────────────────────────────────────────────
@@ -276,7 +305,7 @@ export async function syncPayments(campaigns: Campaign[]): Promise<boolean> {
 }
 
 
-/** Campaigns (optionally for one client), newest first, each with its update timeline. */
+/** Campaigns (optionally for one client), newest first, each with its update timeline and schedule. */
 export async function loadCampaignsWithUpdates(clientId?: number) {
   const campaigns = await db.select().from(portalCampaigns)
     .where(clientId === undefined ? undefined : eq(portalCampaigns.clientId, clientId))
@@ -285,5 +314,12 @@ export async function loadCampaignsWithUpdates(clientId?: number) {
   const updates = ids.length
     ? await db.select().from(portalUpdates).where(inArray(portalUpdates.campaignId, ids)).orderBy(desc(portalUpdates.createdAt), desc(portalUpdates.id))
     : []
-  return campaigns.map(c => ({ ...c, updates: updates.filter(u => u.campaignId === c.id) }))
+  const schedule = ids.length
+    ? await db.select().from(portalSchedule).where(inArray(portalSchedule.campaignId, ids)).orderBy(asc(portalSchedule.scheduledAt), asc(portalSchedule.id))
+    : []
+  return campaigns.map(c => ({
+    ...c,
+    updates: updates.filter(u => u.campaignId === c.id),
+    schedule: schedule.filter(e => e.campaignId === c.id),
+  }))
 }

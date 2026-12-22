@@ -1,5 +1,7 @@
 import { Handler } from '@netlify/functions'
 import { createClient } from '@supabase/supabase-js'
+import { requireAdmin } from './_shared/portal'
+import { toV2 } from './_shared/v2Adapter'
 
 const handler: Handler = async (event) => {
   if (event.httpMethod !== 'POST') {
@@ -35,4 +37,5 @@ const handler: Handler = async (event) => {
   }
 }
 
-export { handler }
+// Reads and changes user data with full access: admin session required.
+export default requireAdmin(toV2(handler))

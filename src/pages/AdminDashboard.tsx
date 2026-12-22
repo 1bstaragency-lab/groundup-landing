@@ -1,8 +1,9 @@
 /**
  * AdminDashboard — private operator console for GrounduP. WEB-ONLY.
- * Lives at /admin. Auth: sign in with an admin-allowlisted Supabase account.
+ * Lives at /admin. Auth: the shared admin password (see AdminLogin).
  */
 import { useEffect, useMemo, useState } from 'react'
+import { AdminLogin } from '../components/portal/AdminLogin'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface AdminUser {
@@ -139,6 +140,7 @@ export function AdminDashboard() {
   const [data, setData]                   = useState<AdminData | null>(null)
   const [fetchLoading, setFetchLoading]   = useState(false)
   const [fetchError, setFetchError]       = useState('')
+  const [needsLogin, setNeedsLogin]       = useState(false)
   const [lastRefresh, setLastRefresh]     = useState<Date | null>(null)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
 
@@ -149,6 +151,8 @@ export function AdminDashboard() {
     setFetchError('')
     try {
       const res = await fetch('/.netlify/functions/admin-data')
+      if (res.status === 401) { setNeedsLogin(true); setData(null); setFetchLoading(false); return }
+      setNeedsLogin(false)
       const json = await res.json()
       if (!res.ok) { setFetchError(json.error || 'Failed to load admin data'); setFetchLoading(false); return }
       setData(json)
@@ -199,6 +203,8 @@ export function AdminDashboard() {
     }
     setActionLoading(null)
   }
+
+  if (needsLogin) return <div style={S.shell}><AdminLogin title="GrounduP admin" onDone={loadData} /></div>
 
   if (fetchLoading || !data) {
     return (
@@ -276,6 +282,7 @@ function DashboardView({ data, tab, setTab, search, setSearch, sort, setSort, on
         <div style={S.logoRow}><span style={S.logoG}>G</span><h1 style={S.logoText}>GrounduP Admin</h1></div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           {lastRefresh && <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)', fontWeight: 600 }}>Updated {lastRefresh.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
+          <a style={{ ...S.linkBtn, color: GOLD, textDecoration: 'none' }} href="/portal/admin">Campaigns &amp; schedule →</a>
           <button style={S.linkBtn} onClick={onRefresh}>↻ Refresh</button>
         </div>
       </div>

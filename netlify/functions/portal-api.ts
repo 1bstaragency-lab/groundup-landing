@@ -1,8 +1,8 @@
 /**
  * Client-facing campaign portal API — /api/portal/*
  *
- *   POST /api/portal/signup           { name, company, email, password } -> creates account + session
- *   POST /api/portal/login            { email, password } (password or admin-issued access code)
+ *   POST /api/portal/session          { token } verified website account -> portal session
+ *   POST /api/portal/login            { email, code } admin-issued access code
  *   POST /api/portal/logout
  *   GET  /api/portal/me
  *   GET  /api/portal/catalog          influencers + marketing services (no contact info)
@@ -17,9 +17,8 @@ import { portalCampaigns, portalClients, portalCustomRequests, portalUpdates, ty
 import { PORTAL_CATALOG, INFLUENCER_BY_ID, SERVICE_BY_ID } from './_shared/portalCatalog'
 import { MAX_BUDGET, MIN_BUDGET } from '../../src/lib/portalShared'
 import {
-  CLIENT_COOKIE, clearCookie, clientSessionCookie, createInvoiceForCampaign, error, getSessionClient,
-  generateAccessCode, hashAccessCode, hashPassword, json, loadCampaignsWithUpdates, readJson, str, syncPayments,
-  verifyAccessCode, verifyPassword,
+  CLIENT_COOKIE, clearCookie, clientForSupabaseToken, clientSessionCookie, createInvoiceForCampaign, error,
+  getSessionClient, json, loadCampaignsWithUpdates, readJson, str, syncPayments, verifyAccessCode,
 } from './_shared/portal'
 
 function shortNum(n: number): string {
@@ -33,39 +32,24 @@ export default async (req: Request) => {
   const method = req.method
 
   // ── Auth ───────────────────────────────────────────────────────────────────
-  if (route === 'signup' && method === 'POST') {
-    const body = await readJson<Record<string, string>>(req)
-    const name = str(body.name, 200)
-    const company = str(body.company, 200)
-    const email = str(body.email, 320).toLowerCase()
-    const password = typeof body.password === 'string' ? body.password.slice(0, 200) : ''
-    if (!name) return error(400, 'Enter your name.')
-    if (!/^\S+@\S+\.\S+$/.test(email)) return error(400, 'Enter a valid email address.')
-    if (password.length < 8) return error(400, 'Choose a password with at least 8 characters.')
-    const [existing] = await db.select({ id: portalClients.id }).from(portalClients).where(eq(portalClients.email, email))
-    if (existing) return error(409, 'An account with that email already exists. Sign in instead.')
-    const [client] = await db.insert(portalClients).values({
-      name, company, email,
-      // Self-serve accounts sign in with their password; the access code is
-      // a random value nobody knows until an admin resets it.
-      accessCodeHash: hashAccessCode(generateAccessCode()),
-      passwordHash: hashPassword(password),
-      lastLoginAt: new Date(),
-    }).onConflictDoNothing().returning({ id: portalClients.id })
-    if (!client) return error(409, 'An account with that email already exists. Sign in instead.')
-    return json({ ok: true }, { status: 201, headers: { 'Set-Cookie': await clientSessionCookie(client.id) } })
+  if (route === 'session' && method === 'POST') {
+    const { token } = await readJson<{ token: string }>(req)
+    const result = await clientForSupabaseToken(str(token, 10_000))
+    if (result === 'unavailable') return error(503, 'We couldn’t check your account right now. Please try again.')
+    if (result === 'invalid') return error(401, 'Confirm your email, then sign in again.')
+    return json({ ok: true }, { headers: { 'Set-Cookie': await clientSessionCookie(result.id) } })
   }
 
   if (route === 'login' && method === 'POST') {
-    const body = await readJson<{ email: string; password: string; code: string }>(req)
+    const body = await readJson<{ email: string; code: string }>(req)
     const email = str(body.email, 320).toLowerCase()
-    const secret = typeof (body.password ?? body.code) === 'string' ? String(body.password ?? body.code).slice(0, 200) : ''
-    if (!email || !secret) return error(400, 'Enter your email and password.')
+    const code = str(body.code, 200)
+    if (!email || !code) return error(400, 'Enter your email and access code.')
     const [client] = await db.select().from(portalClients).where(eq(portalClients.email, email))
-    const ok = client && (verifyPassword(secret, client.passwordHash) || verifyAccessCode(secret, client.accessCodeHash))
+    const ok = client && verifyAccessCode(code, client.accessCodeHash)
     if (!ok) {
       await new Promise(r => setTimeout(r, 600))
-      return error(401, 'That email and password don’t match.')
+      return error(401, 'That email and access code don’t match.')
     }
     await db.update(portalClients).set({ lastLoginAt: new Date() }).where(eq(portalClients.id, client.id))
     return json({ ok: true }, { headers: { 'Set-Cookie': await clientSessionCookie(client.id) } })
@@ -109,7 +93,12 @@ export default async (req: Request) => {
   if (route === 'campaigns' && method === 'GET') {
     let campaigns = await loadCampaignsWithUpdates(client.id)
     if (await syncPayments(campaigns)) campaigns = await loadCampaignsWithUpdates(client.id)
-    return json({ campaigns: campaigns.map(c => ({ ...c, invoiceError: undefined })) })
+    return json({ campaigns: campaigns.map(c => ({
+      ...c,
+      invoiceError: undefined,
+      // Internal notes and cancelled slots stay with the team.
+      schedule: c.schedule.filter(e => e.status !== 'cancelled').map(e => ({ ...e, notes: undefined })),
+    })) })
   }
 
   if (route === 'campaigns' && method === 'POST') {
@@ -129,10 +118,10 @@ export default async (req: Request) => {
       seen.add(key)
       if (raw?.kind === 'influencer') {
         const i = INFLUENCER_BY_ID.get(String(raw.id))
-        if (i) items.push({ kind: 'influencer', id: i.id, name: i.name, detail: `${i.handle} · ${i.platform} · ${shortNum(i.followers)} followers` })
+        if (i) items.push({ kind: 'influencer', id: i.id, name: i.name, section: i.section, detail: `${i.handle} · ${i.platform} · ${shortNum(i.followers)} followers` })
       } else if (raw?.kind === 'service') {
         const s = SERVICE_BY_ID.get(String(raw.id))
-        if (s) items.push({ kind: 'service', id: s.id, name: s.name, detail: s.category })
+        if (s) items.push({ kind: 'service', id: s.id, name: s.name, section: s.section, detail: s.category })
       }
     }
     if (items.length === 0) return error(400, 'Drag at least one influencer or marketing effort into your campaign.')

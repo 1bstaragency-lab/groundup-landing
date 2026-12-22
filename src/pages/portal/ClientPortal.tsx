@@ -1,24 +1,29 @@
 /**
  * /portal: client-facing campaign dashboard.
  *
- * Clients sign in with the email + access code the GrounduP team gave
- * them, set a budget ($350 to $10,000; above that is a custom plan
+ * Clients sign in with their verified website account (/client/login) or
+ * with an access code from the GrounduP team, set a budget ($350 to $10,000; above that is a custom plan
  * request), drag influencers and marketing efforts into a campaign and
  * submit it. Submitting creates a Stripe invoice; once it's paid the
  * campaign enters the start sequence and admin-posted updates show up
  * in the campaign timeline.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 import {
   ArrowRight, Check, Crown, GripVertical, KeyRound, LayoutGrid, Loader2, LogOut, Megaphone, Plus, RefreshCw,
-  Search, Send, Users, Wallet, X,
+  Send, Users, Wallet, X,
 } from 'lucide-react';
-import { MAX_BUDGET, MIN_BUDGET, formatUSD } from '../../lib/portalShared';
+import { useAuth } from '../../hooks/useAuth';
+import { supabase } from '../../lib/supabaseClient';
+import { MAX_BUDGET, MIN_BUDGET, formatUSD, groupBySection } from '../../lib/portalShared';
 import {
   api, ApiError, fmtCompact, fmtDate, post,
-  type CampaignItem, type CatalogInfluencer, type MarketingService, type PortalCampaign, type PortalClient,
+  type CampaignItem, type PortalCampaign, type PortalClient,
 } from '../../lib/portalApi';
 import { InvoiceBanner, StageTracker, StatusPill, UpdatesTimeline } from '../../components/portal/CampaignTimeline';
+import { CampaignCatalog, type CatalogData, type DragPayload } from '../../components/portal/CampaignCatalog';
+import { ClientSchedule } from '../../components/portal/CampaignSchedule';
 
 const inputCls = 'w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-sm outline-none focus:border-[#FFD700]/50 transition-colors placeholder:text-white/25';
 const btnGold = 'inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-[#FFD700] text-black text-[11px] font-black uppercase tracking-widest disabled:opacity-40 transition-opacity';
@@ -26,26 +31,41 @@ const btnGhost = 'inline-flex items-center justify-center gap-2 h-10 px-4 rounde
 
 // ─────────────────────────────────────────────────────────────────────────────
 export default function ClientPortal() {
+  const { user, loading, signOut } = useAuth();
+  const userId = user?.id;
   const [client, setClient] = useState<PortalClient | null>(null);
   const [checking, setChecking] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
 
   const loadMe = useCallback(async () => {
+    setErr(null);
     try {
+      // A website account always wins over an older portal session in this browser.
+      if (userId) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session) await post('/api/portal/session', { token: data.session.access_token });
+      }
       const { client } = await api<{ client: PortalClient }>('/api/portal/me');
       setClient(client);
-    } catch {
+    } catch (e) {
       setClient(null);
+      if (userId || !(e instanceof ApiError && e.status === 401)) {
+        setErr(e instanceof ApiError && e.status < 500 ? e.message : 'We couldn’t open your dashboard. Please try again.');
+      }
     } finally {
       setChecking(false);
     }
-  }, []);
+  }, [userId]);
 
-  useEffect(() => { document.title = 'Client Dashboard · GrounduP'; loadMe(); }, [loadMe]);
+  useEffect(() => { document.title = 'Client Dashboard · GrounduP'; }, []);
+  useEffect(() => { if (!loading) void loadMe(); }, [loading, loadMe]);
 
   async function logout() {
-    await post('/api/portal/logout').catch(() => {});
+    await signOut(); // ends the portal session too
     setClient(null);
   }
+
+  if (user?.mustChangePassword) return <Navigate to="/reset-password" replace />;
 
   return (
     <div className="min-h-screen bg-black text-white">
@@ -53,7 +73,8 @@ export default function ClientPortal() {
         <a href="/" aria-label="GrounduP home"><img src="/logo.webp" alt="GrounduP" className="h-8 w-auto" /></a>
         <div className="flex items-center gap-4">
           <span className="hidden sm:inline text-white/30 text-[10px] font-black uppercase tracking-widest">Client Dashboard</span>
-          {client && (
+          {client && user && <Link to="/dashboard/account" className="text-white/60 hover:text-white text-xs font-bold">Account</Link>}
+          {(client || user) && (
             <button onClick={logout} className="inline-flex items-center gap-1.5 text-white/50 hover:text-white text-[11px] font-bold">
               <LogOut size={13} /> Sign out
             </button>
@@ -65,6 +86,8 @@ export default function ClientPortal() {
           <div className="flex justify-center py-32"><Loader2 className="animate-spin text-white/30" size={20} /></div>
         ) : client ? (
           <Dashboard client={client} />
+        ) : err ? (
+          <div role="alert" className="max-w-sm mx-auto text-center py-24"><p className="text-white/80 text-sm mb-5">{err}</p><button className={btnGold} onClick={loadMe}>Try again</button></div>
         ) : (
           <AuthScreen onDone={loadMe} />
         )}
@@ -74,75 +97,35 @@ export default function ClientPortal() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-type AuthMode = 'signin' | 'signup';
-
 function AuthScreen({ onDone }: { onDone: () => void }) {
-  const [mode, setModeState] = useState<AuthMode>(() => window.location.pathname.startsWith('/portal/signup') ? 'signup' : 'signin');
-  const [form, setForm] = useState({ name: '', company: '', email: '', password: '' });
+  const [form, setForm] = useState({ email: '', code: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [k]: e.target.value }));
-
-  function setMode(m: AuthMode) {
-    setModeState(m); setErr(null);
-    window.history.replaceState(null, '', m === 'signup' ? '/portal/signup' : '/portal');
-  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true); setErr(null);
-    try {
-      if (mode === 'signup') await post('/api/portal/signup', form);
-      else await post('/api/portal/login', { email: form.email, password: form.password });
-      window.history.replaceState(null, '', '/portal');
-      onDone();
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : 'Couldn’t reach the server. Try again.');
-    } finally { setBusy(false); }
+    try { await post('/api/portal/login', form); onDone(); }
+    catch (e) { setErr(e instanceof ApiError ? e.message : 'Couldn’t reach the server. Try again.'); }
+    finally { setBusy(false); }
   }
 
-  const signup = mode === 'signup';
   return (
-    <div className="max-w-sm mx-auto text-center py-12">
-      <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto mb-6">
-        <KeyRound size={18} className="text-[#FFD700]" />
-      </div>
-      <h1 className="font-black text-3xl tracking-tighter mb-2">{signup ? 'Create your account' : 'Campaign Dashboard'}</h1>
-      <p className="text-white/40 text-sm mb-8">
-        {signup ? 'Set your budget, pick creators and launch campaigns with the GrounduP team.' : 'Sign in with your email and password, or the access code the GrounduP team sent you.'}
-      </p>
+    <div className="max-w-sm mx-auto py-12">
+      <h1 className="font-black text-3xl tracking-tighter mb-2">Campaign dashboard</h1>
+      <p className="text-white/60 text-sm mb-8">Sign in to build a campaign, submit it to our team and follow its progress.</p>
+      <Link to="/client/login" className={`${btnGold} w-full`}>Sign in</Link>
+      <Link to="/client/signup" className={`${btnGhost} w-full mt-3`}>Create an account</Link>
 
-      <div className="flex p-1 rounded-full bg-white/[0.04] border border-white/10 mb-6">
-        {(['signin', 'signup'] as const).map(m => (
-          <button key={m} type="button" onClick={() => setMode(m)}
-            className={`flex-1 h-9 rounded-full text-[11px] font-black uppercase tracking-wider transition-colors ${mode === m ? 'bg-[#FFD700] text-black' : 'text-white/50 hover:text-white'}`}>
-            {m === 'signin' ? 'Sign in' : 'Sign up'}
-          </button>
-        ))}
-      </div>
-
-      <form onSubmit={submit} className="space-y-3 text-left">
-        {signup && (
-          <>
-            <Field label="Your name"><input className={inputCls} autoComplete="name" value={form.name} onChange={set('name')} required maxLength={200} /></Field>
-            <Field label="Company / artist name"><input className={inputCls} autoComplete="organization" value={form.company} onChange={set('company')} maxLength={200} /></Field>
-          </>
-        )}
-        <Field label="Email"><input className={inputCls} type="email" autoComplete="email" placeholder="you@company.com" value={form.email} onChange={set('email')} required /></Field>
-        <Field label={signup ? 'Password (8+ characters)' : 'Password or access code'}>
-          <input className={inputCls} type="password" autoComplete={signup ? 'new-password' : 'current-password'} value={form.password} onChange={set('password')} required minLength={signup ? 8 : 1} />
-        </Field>
-        <button className={`${btnGold} w-full !mt-5`} disabled={busy}>
-          {busy ? <Loader2 size={14} className="animate-spin" /> : signup ? 'Create account' : 'Sign in'}
-        </button>
+      <form onSubmit={submit} className="space-y-3 mt-10 pt-8 border-t border-white/10">
+        <h2 className="font-bold text-sm flex items-center gap-2"><KeyRound size={14} className="text-[#FFD700]" /> Have an access code?</h2>
+        <Field label="Email"><input className={inputCls} type="email" autoComplete="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} required /></Field>
+        <Field label="Access code"><input className={inputCls} autoComplete="off" placeholder="GU-XXXX-XXXX" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} required /></Field>
+        <button className={`${btnGhost} w-full`} disabled={busy}>{busy ? <Loader2 size={14} className="animate-spin" /> : 'Use access code'}</button>
+        {err && <p role="alert" className="text-[#FF6B6B] text-xs">{err}</p>}
       </form>
-      {err && <p className="text-[#FF6B6B] text-xs mt-4">{err}</p>}
-      <p className="text-white/40 text-xs mt-6">
-        {signup ? 'Already have an account? ' : 'New to GrounduP? '}
-        <button onClick={() => setMode(signup ? 'signin' : 'signup')} className="text-[#FFD700] font-bold hover:underline">{signup ? 'Sign in' : 'Create an account'}</button>
-      </p>
-      <p className="text-white/30 text-xs mt-8">
+      <p className="text-white/55 text-xs mt-8">
         Planning a campaign over $10,000?{' '}
         <button onClick={() => setCustomOpen(true)} className="text-[#FFD700] font-bold hover:underline">Request a custom plan</button>
       </p>
@@ -229,14 +212,13 @@ function Dashboard({ client }: { client: PortalClient }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Builder
 // ─────────────────────────────────────────────────────────────────────────────
-type DragPayload = { kind: 'influencer' | 'service'; id: string };
 const PRESETS = [350, 1000, 2500, 5000, 10000];
 
 function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (id: number) => void }) {
   const [budget, setBudget] = useState(1000);
   const [budgetText, setBudgetText] = useState('1000');
   const [customOpen, setCustomOpen] = useState(false);
-  const [catalog, setCatalog] = useState<{ influencers: CatalogInfluencer[]; services: MarketingService[] } | null>(null);
+  const [catalog, setCatalog] = useState<CatalogData | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [selected, setSelected] = useState<CampaignItem[]>([]);
   const [title, setTitle] = useState('');
@@ -250,7 +232,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
     setCatalogError(null);
     setCatalog(null);
     try {
-      const data = await api<{ influencers: CatalogInfluencer[]; services: MarketingService[] }>('/api/portal/catalog');
+      const data = await api<CatalogData>('/api/portal/catalog');
       if (!data || !Array.isArray(data.influencers) || !Array.isArray(data.services)) throw new Error('Invalid catalog');
       setCatalog(data);
     } catch (e) {
@@ -268,10 +250,10 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
     if (!catalog || selectedKeys.has(`${p.kind}:${p.id}`)) return;
     if (p.kind === 'influencer') {
       const i = catalog.influencers.find(x => x.id === p.id);
-      if (i) setSelected(s => s.some(x => x.kind === 'influencer' && x.id === i.id) ? s : [...s, { kind: 'influencer', id: i.id, name: i.name, detail: `${i.handle} · ${i.platform} · ${fmtCompact(i.followers)}` }]);
+      if (i) setSelected(s => s.some(x => x.kind === 'influencer' && x.id === i.id) ? s : [...s, { kind: 'influencer', id: i.id, name: i.name, section: i.section, detail: `${i.handle} · ${i.platform} · ${fmtCompact(i.followers)}` }]);
     } else {
       const s = catalog.services.find(x => x.id === p.id);
-      if (s) setSelected(cur => cur.some(x => x.kind === 'service' && x.id === s.id) ? cur : [...cur, { kind: 'service', id: s.id, name: s.name, detail: s.category }]);
+      if (s) setSelected(cur => cur.some(x => x.kind === 'service' && x.id === s.id) ? cur : [...cur, { kind: 'service', id: s.id, name: s.name, section: s.section, detail: s.category }]);
     }
   }
   const remove = (key: string) => setSelected(s => s.filter(x => `${x.kind}:${x.id}` !== key));
@@ -317,7 +299,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
         <Card>
           <div className="flex items-center gap-2 mb-5">
             <Wallet size={14} className="text-[#FFD700]" />
-            <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-white/60">1 · Set your budget</h2>
+            <h2 className="font-black text-xl tracking-tight">1. Set your budget</h2>
           </div>
           <div className="grid md:grid-cols-[1fr_auto] gap-6 items-center">
             <div>
@@ -367,19 +349,20 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
         </Card>
 
         {/* ── Catalog ── */}
-        <Catalog catalog={catalog} error={catalogError} onRetry={loadCatalog} selectedKeys={selectedKeys} onAdd={add} />
+        <CampaignCatalog catalog={catalog} error={catalogError} onRetry={loadCatalog} selectedKeys={selectedKeys} onAdd={add} />
       </div>
 
       {/* ── Campaign drop zone ── */}
       <aside className="lg:sticky lg:top-20 space-y-4">
         <div
+          id="your-campaign"
           onDragOver={e => { e.preventDefault(); setDragOver(true); }}
-          onDragLeave={() => setDragOver(false)}
+          onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false); }}
           onDrop={onDrop}
-          className={`rounded-3xl border p-5 transition-colors ${dragOver ? 'border-[#FFD700] bg-[#FFD700]/[0.06]' : 'border-white/10 bg-white/[0.02]'}`}
+          className={`scroll-mt-20 rounded-3xl border p-5 transition-colors ${dragOver ? 'border-[#FFD700] bg-[#FFD700]/[0.06]' : 'border-white/10 bg-white/[0.02]'}`}
         >
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-white/60">3 · Your campaign</h2>
+            <h2 className="font-black text-xl tracking-tight">3. Your campaign</h2>
             <span className="text-white/40 text-[11px] font-bold">{selected.length} selected</span>
           </div>
           <input className={inputCls} placeholder="Campaign name, e.g. “Summer single launch”" value={title} onChange={e => setTitle(e.target.value)} maxLength={200} />
@@ -390,7 +373,10 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
                 <GripVertical size={18} className="text-white/25 mb-2" />
                 <p className="text-white/40 text-xs">Drag influencers and marketing efforts here, or tap <Plus size={10} className="inline" /> on a card.</p>
               </div>
-            ) : selected.map(s => {
+            ) : groupBySection(selected).map(g => (
+              <div key={g.id} className="space-y-2">
+              <h3 className="text-white/60 text-xs font-bold pt-2">{g.label} ({g.items.length})</h3>
+              {g.items.map(s => {
               const key = `${s.kind}:${s.id}`;
               return (
                 <div key={key} className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/5">
@@ -405,6 +391,8 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
                 </div>
               );
             })}
+              </div>
+            ))}
           </div>
 
           <textarea className={`${inputCls} h-24 py-3 mt-4 resize-none`} placeholder="Goals, target audience, anything we should know" value={goals} onChange={e => setGoals(e.target.value)} maxLength={5000} />
@@ -424,136 +412,18 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
         </div>
       </aside>
 
+      {selected.length > 0 && (
+        <a href="#your-campaign" className="lg:hidden fixed bottom-4 inset-x-5 z-20 h-12 px-5 rounded-full bg-[#FFD700] text-black text-sm font-black flex items-center justify-between shadow-2xl">
+          <span>{selected.length} in your campaign</span><span className="inline-flex items-center gap-1">Review <ArrowRight size={14} /></span>
+        </a>
+      )}
+
       {customOpen && <CustomPlanModal client={client} onClose={() => setCustomOpen(false)} />}
     </div>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-function Catalog({ catalog, error, onRetry, selectedKeys, onAdd }: {
-  catalog: { influencers: CatalogInfluencer[]; services: MarketingService[] } | null;
-  error: string | null;
-  onRetry: () => void;
-  selectedKeys: Set<string>;
-  onAdd: (p: DragPayload) => void;
-}) {
-  const [view, setView] = useState<'influencers' | 'services'>('influencers');
-  const [q, setQ] = useState('');
-  const [platform, setPlatform] = useState('All');
-  const [category, setCategory] = useState('All');
-  const [sort, setSort] = useState('followers');
-  const [limit, setLimit] = useState(36);
-  const platforms = useMemo(() => [...new Set(catalog?.influencers.map(i => i.platform) ?? [])].sort(), [catalog]);
-  const categories = useMemo(() => [...new Set(catalog?.services.map(s => s.category) ?? [])].sort(), [catalog]);
-
-  const influencers = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (catalog?.influencers ?? [])
-      .filter(i => platform === 'All' || i.platform === platform)
-      .filter(i => !needle || `${i.name} ${i.handle} ${i.niche} ${i.location} ${i.category ?? ''}`.toLowerCase().includes(needle))
-      .sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'engagement' ? b.engagementRate - a.engagementRate : b.followers - a.followers);
-  }, [catalog, q, platform, sort]);
-  const services = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (catalog?.services ?? []).filter(s => category === 'All' || s.category === category)
-      .filter(s => !needle || `${s.name} ${s.category} ${s.description}`.toLowerCase().includes(needle));
-  }, [catalog, q, category]);
-
-  function dragStart(e: DragEvent, p: DragPayload) {
-    e.dataTransfer.setData('text/plain', JSON.stringify(p));
-    e.dataTransfer.effectAllowed = 'copy';
-  }
-  function clearFilters() { setQ(''); setPlatform('All'); setCategory('All'); setLimit(36); }
-  const chip = (active: boolean) => `min-h-10 px-3 rounded-full text-[11px] font-bold border transition-colors ${active ? 'bg-[#FFD700] text-black border-[#FFD700]' : 'border-white/10 text-white/60 hover:text-white'}`;
-
-  return (
-    <section id="portal-catalog" className="rounded-3xl border border-white/10 bg-white/[0.02] p-5 sm:p-6 scroll-mt-24">
-      <p className="text-[#FFD700] text-[10px] font-black uppercase tracking-[0.25em] mb-3">2 · The GrounduP network</p>
-      <h2 className="font-black text-2xl sm:text-3xl tracking-tight">The people. The push. <span className="text-[#FFD700] font-normal italic" style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}>Your pick.</span></h2>
-      <p className="text-white/50 text-sm leading-relaxed mt-3 mb-6">Choose creators and marketing efforts from the GrounduP catalog. Drag a card into your campaign or tap + to add it.</p>
-      {error ? (
-        <div role="alert" className="rounded-2xl border border-[#FFD700]/25 p-5 space-y-3"><p className="text-white/80 text-sm">{error}</p><button onClick={onRetry} className={btnGold}>Retry catalog</button><a href="/portal" className="text-xs text-white/60 ml-4 underline">Sign in again</a></div>
-      ) : !catalog ? (
-        <div role="status" className="flex justify-center items-center gap-3 py-16 text-white/50 text-sm"><Loader2 className="animate-spin" size={18} />Loading the GrounduP catalog…</div>
-      ) : (
-        <>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6" aria-label="Catalog totals">
-            {[{ label: 'Creators', value: catalog.influencers.length }, { label: 'Marketing efforts', value: catalog.services.length }, { label: 'Platforms', value: platforms.length }].map(stat => (
-              <div key={stat.label} className="rounded-2xl border border-white/10 p-3 sm:p-4"><p className="text-2xl sm:text-3xl font-black tracking-tight">{stat.value}</p><p className="text-white/50 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mt-1">{stat.label}</p></div>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2 mb-5" role="group" aria-label="Catalog type">
-            {(['influencers', 'services'] as const).map(v => (
-              <button key={v} onClick={() => { setView(v); clearFilters(); }} aria-pressed={view === v} className={chip(view === v)}>
-                {v === 'influencers' ? `Influencers (${catalog.influencers.length})` : `Marketing efforts (${catalog.services.length})`}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-3 mb-4">
-            <div className="relative flex-1 min-w-0">
-              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40" />
-              <input aria-label={view === 'influencers' ? 'Search influencers' : 'Search marketing efforts'} className={`${inputCls} pl-10 h-11`} placeholder={view === 'influencers' ? 'Name, handle, niche, or city' : 'Service, channel, or goal'} value={q} onChange={e => { setQ(e.target.value); setLimit(36); }} />
-            </div>
-            {view === 'influencers' && <select aria-label="Sort influencers" value={sort} onChange={e => { setSort(e.target.value); setLimit(36); }} className="max-w-full h-11 rounded-xl border border-white/10 bg-[#111] px-3 text-xs text-white/80"><option value="followers">Most followers</option><option value="engagement">Highest engagement</option><option value="name">Name A–Z</option></select>}
-          </div>
-          <div className="flex flex-wrap gap-2 mb-5" role="group" aria-label={view === 'influencers' ? 'Platform filters' : 'Marketing categories'}>
-            {view === 'influencers' ? ['All', ...platforms].map(p => (
-              <button key={p} onClick={() => { setPlatform(p); setLimit(36); }} aria-pressed={platform === p} className={chip(platform === p)}>{p === 'Twitter' ? 'X / Twitter' : p} <span className="opacity-60">{p === 'All' ? catalog.influencers.length : catalog.influencers.filter(i => i.platform === p).length}</span></button>
-            )) : ['All', ...categories].map(c => (
-              <button key={c} onClick={() => setCategory(c)} aria-pressed={category === c} className={chip(category === c)}>{c} <span className="opacity-60">{c === 'All' ? catalog.services.length : catalog.services.filter(s => s.category === c).length}</span></button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs text-white/50">
-            <p role="status">{view === 'influencers' ? `Showing ${Math.min(limit, influencers.length)} of ${influencers.length} creators` : `${services.length} marketing efforts`}</p>
-            {(q || platform !== 'All' || category !== 'All') && <button onClick={clearFilters} className="text-[#FFD700] underline underline-offset-4">Clear filters</button>}
-          </div>
-          {view === 'services' ? (
-            services.length === 0 ? <p className="text-white/50 text-sm py-10 text-center">No marketing efforts match. Try another search or clear your filters.</p> :
-            <div className="grid sm:grid-cols-2 gap-3">
-              {services.map(s => {
-                const added = selectedKeys.has(`service:${s.id}`);
-                return <article key={s.id} draggable={!added} onDragStart={e => dragStart(e, { kind: 'service', id: s.id })} className={`p-4 rounded-2xl border transition-colors ${added ? 'border-[#FFD700]/30 bg-[#FFD700]/[0.04]' : 'border-white/10 hover:border-[#FFD700]/35 cursor-grab active:cursor-grabbing'}`}>
-                  <div className="flex items-start gap-3"><Megaphone size={15} className="text-[#FFD700] mt-1 shrink-0" /><div className="flex-1 min-w-0"><p className="text-[9px] font-black uppercase tracking-widest text-[#FFD700]/80 mb-1">{s.category}</p><h3 className="font-bold text-sm">{s.name}</h3><p className="text-white/55 text-xs mt-2 leading-relaxed">{s.description}</p></div><AddButton added={added} onClick={() => onAdd({ kind: 'service', id: s.id })} label={s.name} /></div>
-                </article>;
-              })}
-            </div>
-          ) : influencers.length === 0 ? <p className="text-white/50 text-sm py-10 text-center">No influencers match that search.</p> : (
-            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {influencers.slice(0, limit).map(i => {
-                const added = selectedKeys.has(`influencer:${i.id}`);
-                return <article key={i.id} draggable={!added} onDragStart={e => dragStart(e, { kind: 'influencer', id: i.id })} className={`p-4 rounded-2xl border transition-colors ${added ? 'border-[#FFD700]/30 bg-[#FFD700]/[0.04]' : 'border-white/10 hover:border-[#FFD700]/35 cursor-grab active:cursor-grabbing'}`}>
-                  <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-bold text-sm truncate" title={i.name}>{i.name}</h3><p className="text-white/50 text-[11px] truncate" title={i.handle}>{i.handle}</p></div><AddButton added={added} onClick={() => onAdd({ kind: 'influencer', id: i.id })} label={i.name} /></div>
-                  <div className="flex flex-wrap gap-1.5 mt-3"><Tag>{i.platform === 'Twitter' ? 'X' : i.platform}</Tag>{i.tier && <Tag>{i.tier}</Tag>} {i.category && <Tag>{i.category}</Tag>}</div>
-                  <p className="text-white/55 text-xs mt-2 truncate" title={i.niche}>{i.niche}</p>
-                  {i.location && i.location !== '—' && <p className="text-white/40 text-[10px] mt-1">{i.location}</p>}
-                  <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/5"><Stat label="Followers" value={fmtCompact(i.followers)} /><Stat label="Avg views" value={i.avgViews ? fmtCompact(i.avgViews) : '—'} /><Stat label="Engage" value={`${i.engagementRate}%`} /></div>
-                </article>;
-              })}
-            </div>
-          )}
-          {view === 'influencers' && influencers.length > limit && <div className="flex justify-center mt-5"><button className={btnGhost} onClick={() => setLimit(l => l + 36)}>Show more ({influencers.length - limit} left)</button></div>}
-          <p className="text-white/40 text-[11px] leading-relaxed mt-6 pt-4 border-t border-white/10">Creator metrics are from the saved GrounduP roster. Selection is a campaign request; availability and placements are confirmed by the team.</p>
-        </>
-      )}
-    </section>
-  );
-}
-
-function AddButton({ added, onClick, label }: { added: boolean; onClick: () => void; label: string }) {
-  return (
-    <button onClick={onClick} disabled={added} aria-label={added ? `${label} added` : `Add ${label}`}
-      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors ${added ? 'bg-[#FFD700] text-black' : 'bg-white/5 text-white/60 hover:bg-white hover:text-black'}`}>
-      {added ? <Check size={13} /> : <Plus size={13} />}
-    </button>
-  );
-}
-
-const Tag = ({ children }: { children: ReactNode }) => (
-  <span className="px-2 py-0.5 rounded-md bg-white/5 text-white/60 text-[10px] font-bold">{children}</span>
-);
-const Stat = ({ label, value }: { label: string; value: string }) => (
-  <div><p className="font-black text-sm">{value}</p><p className="text-white/30 text-[9px] uppercase tracking-wider font-bold">{label}</p></div>
-);
 const Card = ({ children }: { children: ReactNode }) => (
   <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-5 sm:p-6">{children}</section>
 );
@@ -615,6 +485,8 @@ function CampaignCard({ c, highlight }: { c: PortalCampaign; highlight: boolean 
           <UpdatesTimeline updates={c.updates} />
         </div>
         <div>
+          <h3 className="font-bold text-sm mb-4">Schedule</h3>
+          <div className="mb-8"><ClientSchedule entries={c.schedule} /></div>
           <button onClick={() => setShowItems(s => !s)} className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 hover:text-white mb-3">
             Your selections ({c.items.length}) {showItems ? '−' : '+'}
           </button>

@@ -6,6 +6,8 @@ export interface AuthUser {
   bio?: string;
   tone?: ArtistTone;
   onboardingComplete?: boolean;
+  mustChangePassword?: boolean;
+  emailConfirmed?: boolean;
 }
 
 export type ArtistTone =
@@ -33,6 +35,7 @@ export interface SignUpCredentials {
   email: string;
   password: string;
   artistName: string;
+  emailRedirectPath?: "/client" | "/dashboard";
 }
 
 export interface SignInCredentials {
@@ -46,12 +49,12 @@ export interface AuthContextValue {
   loading: boolean;
   emailJustConfirmed: boolean;
   clearEmailConfirmed: () => void;
-  signUp: (credentials: SignUpCredentials) => Promise<{ error: string | null }>;
+  signUp: (credentials: SignUpCredentials) => Promise<{ error: string | null; needsEmailConfirmation?: boolean; alreadyRegistered?: boolean }>;
   signIn: (credentials: SignInCredentials) => Promise<{ error: string | null; mustChangePassword?: boolean }>;
   signOut: () => Promise<void>;
   saveProfile: (profile: Omit<ArtistProfile, 'user_id' | 'created_at' | 'updated_at'>) => Promise<{ error: string | null }>;
   refreshProfile: () => Promise<void>;
   resetPasswordForEmail: (email: string) => Promise<{ error: string | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
-  resendVerificationEmail: (email: string) => Promise<{ error: string | null }>;
+  resendVerificationEmail: (email: string, redirectPath?: "/client" | "/dashboard") => Promise<{ error: string | null }>;
 }

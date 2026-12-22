@@ -11,6 +11,8 @@
  */
 import type { Handler } from '@netlify/functions'
 import { createClient } from '@supabase/supabase-js'
+import { requireAdmin } from './_shared/portal'
+import { toV2 } from './_shared/v2Adapter'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL         ?? ''
 const SUPABASE_KEY  = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
@@ -21,7 +23,7 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
-export const handler: Handler = async (event) => {
+const handler: Handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' }
   if (event.httpMethod !== 'POST')   return { statusCode: 405, headers: CORS, body: 'Method not allowed' }
 
@@ -142,3 +144,6 @@ export const handler: Handler = async (event) => {
     body: JSON.stringify({ ok: true, user_id: userId, already_existed: alreadyExisted, resent_setup_email: resentSetupEmail }),
   }
 }
+
+// Reads and changes user data with full access: admin session required.
+export default requireAdmin(toV2(handler))

@@ -5,10 +5,12 @@
  * $10k+ custom plan requests. Protected by PORTAL_ADMIN_PASSWORD.
  */
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Check, Copy, CreditCard, ExternalLink, Inbox, KeyRound, Loader2, LogOut, Megaphone, Plus, RefreshCw, Send, Trash2, Users } from 'lucide-react';
-import { ALL_STATUSES, STATUS_LABEL, formatUSD } from '../../lib/portalShared';
+import { CalendarClock, Check, Copy, CreditCard, ExternalLink, Inbox, KeyRound, Loader2, LogOut, Megaphone, Plus, RefreshCw, Send, Trash2, Users } from 'lucide-react';
+import { ALL_STATUSES, STATUS_LABEL, formatUSD, groupBySection } from '../../lib/portalShared';
 import { api, ApiError, fmtDate, fmtDateTime, patch, post, type AdminClient, type CustomRequest, type PortalCampaign } from '../../lib/portalApi';
 import { StageTracker, StatusPill, UpdatesTimeline } from '../../components/portal/CampaignTimeline';
+import { AdminLogin } from '../../components/portal/AdminLogin';
+import { ScheduleAgenda, ScheduleEditor } from '../../components/portal/CampaignSchedule';
 
 const inputCls = 'w-full h-10 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm outline-none focus:border-[#FFD700]/50 transition-colors placeholder:text-white/25';
 const btnGold = 'inline-flex items-center justify-center gap-2 h-10 px-5 rounded-full bg-[#FFD700] text-black text-[11px] font-black uppercase tracking-widest disabled:opacity-40';
@@ -33,10 +35,10 @@ export default function PortalAdmin() {
           <a href="/" aria-label="GrounduP home"><img src="/logo.webp" alt="GrounduP" className="h-8 w-auto" /></a>
           <span className="px-2 py-0.5 rounded-md bg-[#FFD700]/15 text-[#FFD700] text-[9px] font-black uppercase tracking-widest">Campaign admin</span>
         </div>
-        {authed && <button onClick={logout} className="inline-flex items-center gap-1.5 text-white/50 hover:text-white text-[11px] font-bold"><LogOut size={13} /> Sign out</button>}
+        {authed && <div className="flex items-center gap-5"><a href="/admin" className="text-white/60 hover:text-white text-xs font-bold">Users &amp; waitlist</a><button onClick={logout} className="inline-flex items-center gap-1.5 text-white/50 hover:text-white text-[11px] font-bold"><LogOut size={13} /> Sign out</button></div>}
       </header>
       <main className="px-5 sm:px-8 py-8 max-w-7xl mx-auto">
-        {authed === null ? <Spinner /> : authed ? <Console /> : <AdminLogin onDone={() => setAuthed(true)} />}
+        {authed === null ? <Spinner /> : authed ? <Console /> : <AdminLogin title="Campaign admin" onDone={() => setAuthed(true)} />}
       </main>
     </div>
   );
@@ -44,42 +46,13 @@ export default function PortalAdmin() {
 
 const Spinner = () => <div className="flex justify-center py-32"><Loader2 className="animate-spin text-white/30" size={20} /></div>;
 
-function AdminLogin({ onDone }: { onDone: () => void }) {
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [configured, setConfigured] = useState(true);
-  useEffect(() => {
-    api<{ configured: boolean }>('/api/portal-admin/status').then(r => setConfigured(r.configured)).catch(() => {});
-  }, []);
-  async function submit(e: FormEvent) {
-    e.preventDefault(); setBusy(true); setErr(null);
-    try { await post('/api/portal-admin/login', { password }); onDone(); }
-    catch (e) { setErr(e instanceof ApiError ? e.message : 'Couldn’t reach the server.'); }
-    finally { setBusy(false); }
-  }
-  return (
-    <form onSubmit={submit} className="max-w-xs mx-auto text-center py-20 space-y-3">
-      <KeyRound size={20} className="text-[#FFD700] mx-auto mb-4" />
-      <h1 className="font-black text-2xl tracking-tight mb-4">Campaign admin</h1>
-      {!configured && (
-        <p className="text-[#FBBF24] text-xs leading-relaxed p-3 rounded-xl border border-[#FBBF24]/30 bg-[#FBBF24]/[0.06]">
-          Admin sign-in is locked until the <code>PORTAL_ADMIN_PASSWORD</code> environment variable is set in Netlify.
-        </p>
-      )}
-      <input type="password" autoFocus className={inputCls} placeholder="Admin password" value={password} onChange={e => setPassword(e.target.value)} />
-      <button className={`${btnGold} w-full`} disabled={busy || !password}>{busy ? <Loader2 size={14} className="animate-spin" /> : 'Sign in'}</button>
-      {err && <p className="text-[#FF6B6B] text-xs">{err}</p>}
-    </form>
-  );
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
-type Tab = 'campaigns' | 'clients' | 'requests';
+type Tab = 'campaigns' | 'schedule' | 'clients' | 'requests';
 
 function Console() {
   const [data, setData] = useState<Overview | null>(null);
   const [tab, setTab] = useState<Tab>('campaigns');
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -90,6 +63,11 @@ function Console() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  // New submissions show up without a manual refresh.
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60_000);
+    return () => clearInterval(t);
+  }, [load]);
 
   if (!data) return err ? <p className="text-[#FF6B6B] text-sm text-center py-20">{err}</p> : <Spinner />;
 
@@ -108,7 +86,7 @@ function Console() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <nav className="flex p-1 rounded-full bg-white/[0.04] border border-white/10">
-          {([['campaigns', 'Campaigns', <Megaphone size={13} key="a" />], ['clients', 'Clients', <Users size={13} key="b" />], ['requests', `Custom requests${newRequests ? ` (${newRequests})` : ''}`, <Inbox size={13} key="c" />]] as const).map(([id, label, icon]) => (
+          {([['campaigns', 'Campaigns', <Megaphone size={13} key="a" />], ['schedule', 'Schedule', <CalendarClock size={13} key="s" />], ['clients', 'Clients', <Users size={13} key="b" />], ['requests', `Custom requests${newRequests ? ` (${newRequests})` : ''}`, <Inbox size={13} key="c" />]] as const).map(([id, label, icon]) => (
             <button key={id} onClick={() => setTab(id)}
               className={`inline-flex items-center gap-2 h-9 px-4 rounded-full text-[11px] font-black uppercase tracking-wider ${tab === id ? 'bg-[#FFD700] text-black' : 'text-white/50 hover:text-white'}`}>
               {icon}{label}
@@ -117,7 +95,8 @@ function Console() {
         </nav>
         <button className={btnGhost} onClick={load} disabled={loading}><RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Refresh</button>
       </div>
-      {tab === 'campaigns' && <Campaigns data={data} reload={load} />}
+      {tab === 'campaigns' && <Campaigns data={data} reload={load} selectedId={selectedId} setSelectedId={setSelectedId} />}
+      {tab === 'schedule' && <ScheduleAgenda campaigns={data.campaigns} reload={load} onOpen={id => { setSelectedId(id); setTab('campaigns'); }} />}
       {tab === 'clients' && <Clients clients={data.clients} campaigns={data.campaigns} reload={load} />}
       {tab === 'requests' && <Requests requests={data.requests} reload={load} />}
     </>
@@ -138,8 +117,8 @@ const Label = ({ children }: { children: ReactNode }) => (
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-function Campaigns({ data, reload }: { data: Overview; reload: () => Promise<void> }) {
-  const [selectedId, setSelectedId] = useState<number | null>(data.campaigns[0]?.id ?? null);
+function Campaigns({ data, reload, selectedId: pickedId, setSelectedId }: { data: Overview; reload: () => Promise<void>; selectedId: number | null; setSelectedId: (id: number) => void }) {
+  const selectedId = pickedId ?? data.campaigns[0]?.id ?? null;
   const [filter, setFilter] = useState<'open' | 'all'>('open');
   const clientById = useMemo(() => new Map(data.clients.map(c => [c.id, c])), [data.clients]);
   const list = data.campaigns.filter(c => filter === 'all' || !['completed', 'cancelled'].includes(c.status));
@@ -255,10 +234,10 @@ function CampaignDetail({ c, client, reload }: { c: PortalCampaign; client?: Adm
           <div>
             <Label>Selections ({c.items.length})</Label>
             <ul data-lenis-prevent className="space-y-1.5 max-h-56 overflow-y-auto pr-2">
-              {c.items.map(i => (
-                <li key={`${i.kind}:${i.id}`} className="text-xs">
-                  <span className={`inline-block w-16 text-[9px] font-black uppercase tracking-wider ${i.kind === 'influencer' ? 'text-[#60A5FA]' : 'text-[#FFD700]'}`}>{i.kind === 'influencer' ? 'Creator' : 'Service'}</span>
-                  <span className="font-bold">{i.name}</span>{i.detail && <span className="text-white/35"> · {i.detail}</span>}
+              {groupBySection(c.items).map(g => (
+                <li key={g.id} className="pb-2">
+                  <p className="text-white/60 text-xs font-bold mb-1">{g.label} ({g.items.length})</p>
+                  <ul className="space-y-1">{g.items.map(i => <li key={`${i.kind}:${i.id}`} className="text-xs"><span className="font-bold">{i.name}</span>{i.detail && <span className="text-white/50"> · {i.detail}</span>}</li>)}</ul>
                 </li>
               ))}
             </ul>
@@ -272,6 +251,8 @@ function CampaignDetail({ c, client, reload }: { c: PortalCampaign; client?: Adm
         </div>
         {err && <p className="text-[#FF6B6B] text-xs mt-4">{err}</p>}
       </Card>
+
+      <Card><ScheduleEditor c={c} reload={reload} /></Card>
 
       <Card>
         <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-white/60 mb-4">Post an update to the client</h3>
@@ -339,7 +320,7 @@ function Clients({ clients, campaigns, reload }: { clients: AdminClient[]; campa
   }
 
   const portalUrl = `${window.location.origin}/portal`;
-  const message = issued ? `Your GrounduP campaign dashboard: ${portalUrl}\nEmail: ${issued.email}\nAccess code (use it as your password): ${issued.code}` : '';
+  const message = issued ? `Your GrounduP campaign dashboard: ${portalUrl}\nEmail: ${issued.email}\nAccess code: ${issued.code}` : '';
 
   return (
     <div className="grid lg:grid-cols-[360px_1fr] gap-6 items-start">

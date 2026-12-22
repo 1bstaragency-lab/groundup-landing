@@ -44,6 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       id: session.user.id,
       email: session.user.email ?? '',
       artistName: session.user.user_metadata?.artist_name,
+      mustChangePassword: session.user.user_metadata?.must_change_password === true,
+      emailConfirmed: Boolean(session.user.email_confirmed_at),
     };
   }
 
@@ -87,14 +89,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEmailJustConfirmed(false);
   }
 
-  async function signUp({ email, password, artistName }: SignUpCredentials) {
+  async function signUp({ email, password, artistName, emailRedirectPath = "/dashboard" }: SignUpCredentials) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { artist_name: artistName } },
+      options: { data: { artist_name: artistName }, emailRedirectTo: `${window.location.origin}${emailRedirectPath}` },
     });
 
     if (error) return { error: error.message };
+
+    // Supabase answers "success" but sends no email when the address already
+    // belongs to a confirmed account. An empty identities list is the only tell.
+    if (data.user && !data.session && data.user.identities?.length === 0) {
+      return { error: null, alreadyRegistered: true };
+    }
 
     if (data.user) {
       await supabase.from('waitlist').insert([{
@@ -117,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch { /* noop */ }
     }
 
-    return { error: null };
+    return { error: null, needsEmailConfirmation: !data.session };
   }
 
   async function signIn({ email, password }: SignInCredentials) {
@@ -130,6 +138,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
+    // Also end the campaign portal session that was opened with this account.
+    await fetch('/api/portal/logout', { method: 'POST' }).catch(() => {});
     await supabase.auth.signOut();
   }
 
@@ -144,8 +154,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error ? error.message : null };
   }
 
-  async function resendVerificationEmail(email: string) {
-    const { error } = await supabase.auth.resend({ type: 'signup', email });
+  async function resendVerificationEmail(email: string, redirectPath: "/client" | "/dashboard" = "/dashboard") {
+    const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${window.location.origin}${redirectPath}` } });
     return { error: error ? error.message : null };
   }
 

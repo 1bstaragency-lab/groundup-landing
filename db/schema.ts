@@ -8,6 +8,8 @@ export const portalClients = pgTable("portal_clients", {
   email: text().notNull().unique(),
   accessCodeHash: text("access_code_hash").notNull(),
   passwordHash: text("password_hash"),
+  /** Set once the client signs in with their verified website account. */
+  supabaseUserId: text("supabase_user_id").unique(),
   stripeCustomerId: text("stripe_customer_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
@@ -18,6 +20,7 @@ export type CampaignItem = {
   id: string;
   name: string;
   detail?: string;
+  section?: string;
 };
 
 /** A campaign a client built and submitted from their dashboard. */
@@ -58,6 +61,25 @@ export const portalUpdates = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("portal_updates_campaign_idx").on(t.campaignId)],
+);
+
+/** Dated work items the team schedules for a campaign. */
+export const portalSchedule = pgTable(
+  "portal_schedule",
+  {
+    id: serial().primaryKey(),
+    campaignId: integer("campaign_id").notNull().references(() => portalCampaigns.id, { onDelete: "cascade" }),
+    /** "influencer:t36" / "service:svc-press"; null for work outside the client's selections. */
+    itemKey: text("item_key"),
+    title: text().notNull(),
+    section: text().notNull().default("other"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+    status: text().notNull().default("scheduled"),
+    link: text(),
+    notes: text().notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("portal_schedule_campaign_idx").on(t.campaignId), index("portal_schedule_date_idx").on(t.scheduledAt)],
 );
 
 /** "$10,000+ custom plan — contact us" requests. */

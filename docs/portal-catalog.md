@@ -1,10 +1,10 @@
 # Existing client portal catalog
 
-This work continues `agent-serve-sign-up-a884` (PR #10), the existing `/portal` campaign build. It is independent of the separate Artist OS/Supabase account flow in PR #11.
+This work continues `agent-serve-sign-up-a884` (PR #10), the existing `/portal` campaign build. See `client-portal.md` for sign-in, sections and scheduling.
 
 The authenticated catalog uses all 253 entries from `src/data/influencers.ts` and all eight entries from `MARKETING_SERVICES` in `src/lib/portalShared.ts`. It does not create duplicate database rows. Source IDs remain stable so submitted campaigns continue to resolve their selections. `netlify/functions/_shared/portalCatalog.ts` builds the allowlisted response used by both catalog browsing and campaign validation. Creator email and Instagram contact fields are omitted from this API response.
 
-The portal now shows roster and service totals; counts and filters derived from available platforms and categories; search for both creators and services; creator sorting; and retry states for catalog/campaign failures. Existing client campaigns drive the marketing overview. Campaign histories remain client-scoped by the existing API. Invoice/payment behavior is unchanged.
+The portal groups the catalog into channel sections with per-section analytics, search and sorting, and shows retry states for catalog/campaign failures. Existing client campaigns drive the marketing overview. Campaign histories remain client-scoped by the existing API. Invoice/payment behavior is unchanged.
 
 The saved marketing services are:
 
