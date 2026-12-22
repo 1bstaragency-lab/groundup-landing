@@ -2,7 +2,7 @@
  * Keep this module server-side: client responses intentionally omit contacts.
  */
 import { INFLUENCERS } from '../../../src/data/influencers'
-import { MARKETING_SERVICES } from '../../../src/lib/portalShared'
+import { MARKETING_SERVICES, sectionForCreator } from '../../../src/lib/portalShared'
 import type { CatalogInfluencer } from '../../../src/lib/portalApi'
 
 export const PORTAL_INFLUENCERS: CatalogInfluencer[] = INFLUENCERS.map(i => ({
@@ -10,6 +10,7 @@ export const PORTAL_INFLUENCERS: CatalogInfluencer[] = INFLUENCERS.map(i => ({
   name: i.name,
   handle: i.handle,
   platform: i.platform,
+  section: sectionForCreator(i.platform, i.category),
   followers: i.followers,
   tier: i.tier ?? null,
   category: i.category ?? null,

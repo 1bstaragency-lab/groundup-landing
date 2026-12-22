@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useEffect, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
 import { Eye, EyeOff, Loader2, Mail, Lock, Mic2 } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
@@ -7,19 +7,57 @@ import { LiquidButton } from '../ui/liquid-glass-button'
 interface SignUpFormProps {
   onSuccess: () => void
   onSwitchToLogin: () => void
+  emailRedirectPath?: "/client" | "/dashboard"
 }
 
-export function SignUpForm({ onSuccess, onSwitchToLogin }: SignUpFormProps) {
-  const { signUp } = useAuth()
+export function SignUpForm({ onSuccess, onSwitchToLogin, emailRedirectPath = "/dashboard" }: SignUpFormProps) {
+  const { signUp, resendVerificationEmail, resetPasswordForEmail } = useAuth()
   const [formData, setFormData] = useState({ artistName: '', email: '', password: '', confirmPassword: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const [pendingEmail, setPendingEmail] = useState('')
+  const [cooldown, setCooldown] = useState(0)
+  const [notice, setNotice] = useState('')
+  const [existingEmail, setExistingEmail] = useState('')
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = setTimeout(() => setCooldown(value => value - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [cooldown])
+
+  async function handleResend() {
+    if (loading || cooldown > 0) return
+    setLoading(true)
+    setError(null)
+    setNotice('')
+    try {
+      const result = await resendVerificationEmail(pendingEmail, emailRedirectPath)
+      if (result.error) setError(result.error)
+      else { setNotice('Verification email requested. Check your inbox and spam folder.'); setCooldown(60) }
+    } catch { setError('Unable to send the email. Please try again.') }
+    finally { setLoading(false) }
+  }
+
+  async function handleReset() {
+    if (loading || notice) return
+    setLoading(true)
+    setError(null)
+    try {
+      const result = await resetPasswordForEmail(existingEmail)
+      if (result.error) setError(result.error)
+      else setNotice('Password reset requested. Check your inbox and spam folder.')
+    } catch { setError('Unable to send the email. Please try again.') }
+    finally { setLoading(false) }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
 
+    if (!formData.artistName.trim()) { setError('Please enter your artist name.'); return }
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match.')
       return
@@ -29,21 +67,59 @@ export function SignUpForm({ onSuccess, onSwitchToLogin }: SignUpFormProps) {
       return
     }
 
+    if (loading) return
     setLoading(true)
-    const { error: signUpError } = await signUp({
-      email: formData.email,
-      password: formData.password,
-      artistName: formData.artistName,
-    })
-    setLoading(false)
-
-    if (signUpError) {
-      setError(signUpError)
-      return
-    }
-
-    onSuccess()
+    try {
+      const result = await signUp({
+        email: formData.email.trim(), password: formData.password,
+        artistName: formData.artistName.trim(), emailRedirectPath,
+      })
+      if (result.error) { setError(result.error); return }
+      if (result.alreadyRegistered) {
+        setExistingEmail(formData.email.trim())
+        setFormData(value => ({ ...value, password: '', confirmPassword: '' }))
+        return
+      }
+      if (result.needsEmailConfirmation) {
+        setPendingEmail(formData.email.trim())
+        setFormData(value => ({ ...value, password: '', confirmPassword: '' }))
+        setCooldown(60)
+        return
+      }
+      onSuccess()
+    } catch { setError('Unable to create your account. Please try again.') }
+    finally { setLoading(false) }
   }
+
+  if (existingEmail) return (
+    <div className="w-full text-white space-y-6">
+      <Mail className="text-[#FFD700]" size={36} />
+      <h1 className="text-3xl font-black">You already have an account</h1>
+      <p className="text-white/70 leading-relaxed"><strong className="break-all">{existingEmail}</strong> is already registered and confirmed, so no verification email was sent. Sign in with your existing password, or reset it if you don’t remember it.</p>
+      {error && <p role="alert" className="text-red-400">{error}</p>}
+      {notice && <p role="status" className="text-[#FFD700]">{notice}</p>}
+      <button onClick={onSwitchToLogin} className="w-full rounded-xl bg-[#FFD700] text-black p-4 font-bold">Sign in</button>
+      <button onClick={handleReset} disabled={loading || Boolean(notice)} className="w-full rounded-xl border border-white/15 p-4 font-bold disabled:opacity-50">{loading ? 'Sending…' : 'Email me a password reset'}</button>
+      <button onClick={() => { setExistingEmail(''); setNotice(''); setError(null) }} className="w-full text-[#FFD700] font-bold">Use a different email</button>
+    </div>
+  )
+
+  if (pendingEmail) return (
+    <div className="w-full text-white space-y-6">
+      <Mail className="text-[#FFD700]" size={36} />
+      <h1 className="text-3xl font-black">Check your inbox</h1>
+      <p className="text-white/70 leading-relaxed">We sent a confirmation link to <strong className="break-all">{pendingEmail}</strong>. Open it to activate your account. If it isn’t there in a few minutes, check spam or resend it below.</p>
+      <div className="rounded-2xl border border-white/10 p-5 text-sm text-white/70">
+        Your sign-in email is <strong className="text-white break-all">{pendingEmail}</strong>. Use the password you just created after confirming your email.
+      </div>
+      {error && <p role="alert" className="text-red-400">{error}</p>}
+      {notice && <p role="status" className="text-[#FFD700]">{notice}</p>}
+      <button onClick={handleResend} disabled={loading || cooldown > 0} className="w-full rounded-xl bg-[#FFD700] text-black p-4 font-bold disabled:opacity-50">
+        {loading ? 'Sending…' : cooldown > 0 ? `Resend email in ${cooldown}s` : 'Resend confirmation email'}
+      </button>
+      <button onClick={onSwitchToLogin} className="w-full text-[#FFD700] font-bold">Back to sign in</button>
+    </div>
+  )
 
   return (
     <motion.div
@@ -81,6 +157,7 @@ export function SignUpForm({ onSuccess, onSwitchToLogin }: SignUpFormProps) {
           <input
             type="text"
             placeholder="Artist name"
+            aria-label="Artist name" autoComplete="nickname"
             required
             value={formData.artistName}
             onChange={e => setFormData({ ...formData, artistName: e.target.value })}
@@ -97,6 +174,7 @@ export function SignUpForm({ onSuccess, onSwitchToLogin }: SignUpFormProps) {
           <input
             type="email"
             placeholder="Email address"
+            aria-label="Email address" autoComplete="email"
             required
             value={formData.email}
             onChange={e => setFormData({ ...formData, email: e.target.value })}
@@ -113,6 +191,7 @@ export function SignUpForm({ onSuccess, onSwitchToLogin }: SignUpFormProps) {
           <input
             type={showPassword ? 'text' : 'password'}
             placeholder="Password (min 6 characters)"
+            aria-label="Password" autoComplete="new-password" minLength={6}
             required
             value={formData.password}
             onChange={e => setFormData({ ...formData, password: e.target.value })}
@@ -120,6 +199,7 @@ export function SignUpForm({ onSuccess, onSwitchToLogin }: SignUpFormProps) {
           />
           <button
             type="button"
+            aria-label={showPassword ? "Hide password" : "Show password"}
             onClick={() => setShowPassword(v => !v)}
             className="absolute right-4 top-1/2 -translate-y-1/2 text-white/20 hover:text-white/60 transition-colors"
           >
@@ -136,6 +216,7 @@ export function SignUpForm({ onSuccess, onSwitchToLogin }: SignUpFormProps) {
           <input
             type={showPassword ? 'text' : 'password'}
             placeholder="Confirm password"
+            aria-label="Confirm password" autoComplete="new-password"
             required
             value={formData.confirmPassword}
             onChange={e => setFormData({ ...formData, confirmPassword: e.target.value })}
@@ -150,7 +231,7 @@ export function SignUpForm({ onSuccess, onSwitchToLogin }: SignUpFormProps) {
             animate={{ opacity: 1, y: 0 }}
             className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-red-500/10 border border-red-500/20"
           >
-            <p className="text-red-400 text-xs font-bold">{error}</p>
+            <p role="alert" className="text-red-400 text-xs font-bold">{error}</p>
           </motion.div>
         )}
 

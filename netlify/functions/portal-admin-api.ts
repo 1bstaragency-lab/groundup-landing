@@ -10,19 +10,26 @@
  *   POST   campaigns/:id/updates { title, body, metricLabel, metricValue, link, status? }
  *   POST   campaigns/:id/invoice              retry Stripe invoice creation
  *   POST   campaigns/:id/mark-paid            record an offline payment
+ *   POST   campaigns/:id/schedule { entries: [{ itemKey?, title?, scheduledAt, notes? }] }
+ *   PATCH  schedule/:id { scheduledAt?, status?, link?, notes? } / DELETE schedule/:id
  *   DELETE updates/:id
  *   PATCH  requests/:id { status }
  */
 import type { Config } from '@netlify/functions'
 import { desc, eq } from 'drizzle-orm'
 import { db } from '../../db/index.js'
-import { portalCampaigns, portalClients, portalCustomRequests, portalUpdates } from '../../db/schema.js'
-import { ALL_STATUSES, STATUS_LABEL, type CampaignStatus } from '../../src/lib/portalShared'
+import { portalCampaigns, portalClients, portalCustomRequests, portalSchedule, portalUpdates } from '../../db/schema.js'
+import { ALL_STATUSES, CATALOG_SECTIONS, SCHEDULE_STATUSES, STATUS_LABEL, type CampaignStatus, type ScheduleStatus } from '../../src/lib/portalShared'
 import {
   ADMIN_COOKIE, adminSessionCookie, checkAdminPassword, clearCookie, createInvoiceForCampaign, error,
   generateAccessCode, hashAccessCode, isAdmin, json, loadCampaignsWithUpdates, markCampaignPaid, readJson, str,
   syncPayments,
 } from './_shared/portal'
+
+function parseDate(v: unknown): Date | null {
+  const d = typeof v === 'string' && v ? new Date(v) : null
+  return d && Number.isFinite(d.getTime()) ? d : null
+}
 
 async function getCampaign(id: number) {
   const [c] = await db.select().from(portalCampaigns).where(eq(portalCampaigns.id, id))
@@ -132,6 +139,25 @@ export default async (req: Request) => {
       return json({ ok: true }, { status: 201 })
     }
 
+    if (parts[2] === 'schedule' && method === 'POST') {
+      const body = await readJson<{ entries: { itemKey?: string; title?: string; section?: string; scheduledAt?: string; notes?: string }[] }>(req)
+      const entries = Array.isArray(body.entries) ? body.entries : []
+      if (entries.length === 0 || entries.length > 300) return error(400, 'Choose what to schedule.')
+      const rows: (typeof portalSchedule.$inferInsert)[] = []
+      for (const e of entries) {
+        const scheduledAt = parseDate(e?.scheduledAt)
+        if (!scheduledAt) return error(400, 'Choose a valid date and time.')
+        const item = e.itemKey ? campaign.items.find(i => `${i.kind}:${i.id}` === e.itemKey) : undefined
+        if (e.itemKey && !item) return error(400, 'That selection isn’t part of this campaign.')
+        const title = item?.name ?? str(e.title, 200)
+        if (!title) return error(400, 'Name the work you’re scheduling.')
+        const section = item ? item.section : CATALOG_SECTIONS.find(s => s.id === e.section)?.id
+        rows.push({ campaignId: campaign.id, itemKey: e.itemKey || null, title, section: section ?? 'other', scheduledAt, notes: str(e.notes, 2000) })
+      }
+      await db.insert(portalSchedule).values(rows)
+      return json({ ok: true }, { status: 201 })
+    }
+
     if (parts[2] === 'invoice' && method === 'POST') {
       if (campaign.stripeInvoiceId) return error(409, 'This campaign already has an invoice.')
       const [client] = await db.select().from(portalClients).where(eq(portalClients.id, campaign.clientId))
@@ -144,6 +170,36 @@ export default async (req: Request) => {
       const ok = await markCampaignPaid(campaign.id, 'Payment received. Your campaign is now in the start sequence. The GrounduP team is building your strategy and lining up creators.')
       if (!ok) return error(409, 'Campaign is already past the payment step.')
       return json({ ok: true })
+    }
+  }
+
+  if (parts[0] === 'schedule' && parts[1]) {
+    const where = eq(portalSchedule.id, parseInt(parts[1], 10) || 0)
+    if (method === 'DELETE') {
+      await db.delete(portalSchedule).where(where)
+      return json({ ok: true })
+    }
+    if (method === 'PATCH') {
+      const body = await readJson<{ scheduledAt: string; status: string; link: string; notes: string }>(req)
+      const change: Partial<typeof portalSchedule.$inferInsert> = {}
+      if (body.scheduledAt !== undefined) {
+        const scheduledAt = parseDate(body.scheduledAt)
+        if (!scheduledAt) return error(400, 'Choose a valid date and time.')
+        change.scheduledAt = scheduledAt
+      }
+      if (body.status !== undefined) {
+        if (!SCHEDULE_STATUSES.includes(body.status as ScheduleStatus)) return error(400, 'Unknown status')
+        change.status = body.status
+      }
+      if (body.link !== undefined) {
+        const link = str(body.link, 1000)
+        if (link && !/^https?:\/\//i.test(link)) return error(400, 'Links must start with https://')
+        change.link = link || null
+      }
+      if (body.notes !== undefined) change.notes = str(body.notes, 2000)
+      if (Object.keys(change).length === 0) return error(400, 'Nothing to change')
+      const rows = await db.update(portalSchedule).set(change).where(where).returning({ id: portalSchedule.id })
+      return rows.length ? json({ ok: true }) : error(404, 'Schedule entry not found')
     }
   }
 

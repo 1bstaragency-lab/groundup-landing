@@ -1,4 +1,4 @@
-import type { CampaignStatus, MarketingService } from './portalShared';
+import type { CampaignStatus, CatalogSection, MarketingService, ScheduleStatus } from './portalShared';
 
 export interface PortalClient { id: number; name: string; company: string; email: string }
 
@@ -7,6 +7,7 @@ export interface CatalogInfluencer {
   name: string;
   handle: string;
   platform: string;
+  section: CatalogSection;
   followers: number;
   tier: string | null;
   category: string | null;
@@ -16,7 +17,20 @@ export interface CatalogInfluencer {
   engagementRate: number;
 }
 
-export interface CampaignItem { kind: 'influencer' | 'service'; id: string; name: string; detail?: string }
+export interface CampaignItem { kind: 'influencer' | 'service'; id: string; name: string; detail?: string; section?: string }
+
+/** One dated piece of campaign work. `notes` is only sent to admins. */
+export interface ScheduleEntry {
+  id: number;
+  campaignId: number;
+  itemKey: string | null;
+  title: string;
+  section: string;
+  scheduledAt: string;
+  status: ScheduleStatus;
+  link: string | null;
+  notes?: string;
+}
 
 export interface CampaignUpdate {
   id: number;
@@ -47,6 +61,7 @@ export interface PortalCampaign {
   createdAt: string;
   updatedAt: string;
   updates: CampaignUpdate[];
+  schedule: ScheduleEntry[];
 }
 
 export interface CustomRequest {
