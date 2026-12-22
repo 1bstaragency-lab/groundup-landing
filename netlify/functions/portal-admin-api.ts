@@ -15,6 +15,7 @@
  *   DELETE updates/:id
  *   PATCH  requests/:id { status }
  */
+import { readHostAnalytics, saveHostAnalytics } from './_shared/soundcloudAnalytics'
 import { SOUNDCLOUD_HOST_REFERENCES } from './_shared/soundcloudHosts'
 import { readDiscovery, saveDiscovery } from './_shared/creatorDiscovery'
 import type { Config } from '@netlify/functions'
@@ -63,7 +64,17 @@ export default async (req: Request) => {
 
   if (!(await isAdmin(req))) return error(401, 'Not signed in')
 
-  if (route === 'soundcloud-hosts' && method === 'GET') return json({ references: SOUNDCLOUD_HOST_REFERENCES })
+  if (route === 'soundcloud-hosts' && method === 'GET') return json({ references: SOUNDCLOUD_HOST_REFERENCES, analytics: await readHostAnalytics() })
+  if (route === 'soundcloud-hosts' && method === 'PATCH') {
+    const body = await readJson<{ profileUrl: string; reviewed: boolean }>(req)
+    if (!body.reviewed) return error(400, 'Verify the source first')
+    const rows = await readHostAnalytics()
+    const row = rows.find(r => r.profileUrl === body.profileUrl)
+    if (!row) return error(404, 'Analytics not found')
+    row.status = 'verified'
+    await saveHostAnalytics(rows)
+    return json({ ok: true })
+  }
   if (route === 'creator-discovery' && method === 'GET') return json({ candidates: await readDiscovery() })
   if (route === 'creator-discovery' && method === 'PATCH') {
     const body = await readJson<{ handle: string; status: string; reviewed: boolean }>(req)

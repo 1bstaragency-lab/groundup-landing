@@ -430,15 +430,27 @@ function CreatorDiscovery() {
 
 function SoundCloudHosts() {
   const [links, setLinks] = useState<string[] | null>(null);
+  const [analytics, setAnalytics] = useState<{ profileUrl: string; followers: number | null; following: number | null; trackPlays: number | null; sourceUrl: string; checkedAt: string; status: string }[]>([]);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
-    try { const data = await api<{ references: string[] }>('/api/portal-admin/soundcloud-hosts'); setLinks(data.references); setError(''); }
+    try { const data = await api<{ references: string[]; analytics: typeof analytics }>('/api/portal-admin/soundcloud-hosts'); setLinks(data.references); setAnalytics(data.analytics); setError(''); }
     catch { setError('Could not load host references.'); }
   }, []);
   useEffect(() => { void load(); }, [load]);
   return <section className="space-y-4"><h2 className="text-xl font-black">SoundCloud hosts</h2>
     <p className="text-sm text-white/60">Recommended references for underground and cloud rap. Check each host before adding to a campaign.</p>
     {error && <p role="alert">{error} <button onClick={load} className={btnGhost}>Retry</button></p>}
-    <ul className="grid sm:grid-cols-2 gap-2">{links?.map(url => <li key={url}><a className="block rounded-xl border border-white/10 p-3 text-sm text-[#FFD700] underline break-all" href={url} target="_blank" rel="noopener noreferrer">{url}</a></li>)}</ul>
+    <p className="text-xs text-white/55">Analytics refresh Mondays at 15:00 UTC when web search is available. Check source figures before verifying.</p>
+    <ul className="grid sm:grid-cols-2 gap-2">{links?.map(url => {
+      const row = analytics.find(a => a.profileUrl === url);
+      return <li key={url} className="rounded-xl border border-white/10 p-3 space-y-2">
+        <a className="text-sm text-[#FFD700] underline break-all" href={url} target="_blank" rel="noopener noreferrer">{url}</a>
+        {row ? <><p className="text-xs text-white/70">Followers {row.followers?.toLocaleString() ?? 'unknown'} · Following {row.following?.toLocaleString() ?? 'unknown'} · Track plays {row.trackPlays?.toLocaleString() ?? 'unknown'}</p>
+          <p className="text-xs text-white/50">{row.status} · {fmtDate(row.checkedAt)}</p>
+          <a className="text-xs text-[#FFD700] underline" href={row.sourceUrl} target="_blank" rel="noopener noreferrer">Evidence source</a>
+          {row.status === 'pending' && <button className={btnGhost} onClick={async () => { try { await patch('/api/portal-admin/soundcloud-hosts', { profileUrl: url, reviewed: true }); await load(); } catch { setError('Could not verify analytics.'); } }}>Mark verified after review</button>}
+        </> : <p className="text-xs text-white/50">Analytics unverified</p>}
+      </li>;
+    })}</ul>
   </section>;
 }

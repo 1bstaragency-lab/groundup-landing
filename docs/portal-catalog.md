@@ -45,3 +45,5 @@ The Netlify `tiktok-creator-discovery` scheduled function runs Mondays at 14:00 
 Weekly discovery starts with artist sound pages and top posts for Playboi Carti, Lil Uzi Vert, Nettspend, Baby Osama, OsamaSon and Sixbill. The editable list is `DISCOVERY_ARTISTS` in `netlify/functions/_shared/creatorDiscovery.ts`. New candidates must include a TikTok sound URL, a matching creator video URL and public business bio evidence. Admin review should verify that the video actually uses the sound and is among its top posts. Search access may not expose TikTok rankings, so unsupported candidates are skipped.
 
 The admin SoundCloud hosts tab contains the supplied host references for underground and cloud rap only. Instagram links are labeled by their URLs. These references are not automatically published to clients.
+
+SoundCloud host analytics are searched weekly at 15:00 UTC using Anthropic web search. The admin tab displays sourced follower and following counts and track plays when available. Search results remain pending until manually verified. Instagram-only references are excluded from SoundCloud searches.
