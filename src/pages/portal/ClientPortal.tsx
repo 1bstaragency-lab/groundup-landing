@@ -83,7 +83,7 @@ export default function ClientPortal() {
           )}
         </div>
       </header>
-      <main className="px-5 sm:px-8 py-10 max-w-7xl mx-auto">
+      <main className="px-4 sm:px-8 py-6 sm:py-10 max-w-7xl mx-auto">
         {checking ? (
           <div className="flex justify-center py-32"><Loader2 className="animate-spin text-white/30" size={20} /></div>
         ) : client ? (
@@ -192,7 +192,7 @@ function Dashboard({ client }: { client: PortalClient }) {
         </nav>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8" aria-label="Your marketing overview">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-5 sm:mb-8" aria-label="Your marketing overview">
         {[
           { label: 'Your campaigns', value: campaigns?.length },
           { label: 'In progress', value: campaigns?.filter(c => ['kickoff', 'outreach', 'production', 'live', 'reporting'].includes(c.status)).length },
@@ -377,7 +377,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
 
       </div>
 
-      <div id="portal-workspace-switch" className="lg:hidden scroll-mt-20 flex rounded-full border border-white/15 p-1" aria-label="Campaign workspace">
+      <div id="portal-workspace-switch" className="campaign-mobile-switch lg:hidden scroll-mt-20 flex rounded-full border border-white/15 p-1" aria-label="Campaign workspace">
         <button onClick={() => setMobilePanel('catalog')} aria-pressed={mobilePanel === 'catalog'} className={`flex-1 h-11 rounded-full text-sm font-bold ${mobilePanel === 'catalog' ? 'bg-white text-black' : 'text-white/70'}`}>Browse marketing</button>
         <button onClick={() => setMobilePanel('campaign')} aria-pressed={mobilePanel === 'campaign'} className={`flex-1 h-11 rounded-full text-sm font-bold ${mobilePanel === 'campaign' ? 'bg-[#FFD700] text-black' : 'text-white/70'}`}>Your campaign ({selected.length})</button>
       </div>
@@ -433,7 +433,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
           </div>
 
           <textarea aria-label="Campaign goals" className={`${inputCls} h-24 py-3 mt-4 resize-none`} placeholder="Goals, target audience, anything we should know" value={goals} onChange={e => setGoals(e.target.value)} maxLength={5000} />
-          <input aria-label="Song or release link" className={`${inputCls} mt-3`} placeholder="Song / release link (optional)" value={releaseLink} onChange={e => setReleaseLink(e.target.value)} maxLength={500} />
+          <input aria-label="Song or release link" className={`${inputCls} mt-3`} placeholder="Song / release link (optional)" inputMode="url" value={releaseLink} onChange={e => setReleaseLink(e.target.value)} maxLength={500} />
 
           {bundleStartingTotal > 0 && <div className="mt-4 rounded-xl border border-white/10 p-3 text-xs text-white/65">
             <p>Selected bundles start at <strong className="text-white">{formatUSD(bundleStartingTotal * 100)}</strong></p>
@@ -454,9 +454,9 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
         </div>
       </aside>
 
-      <div className="lg:hidden fixed bottom-4 inset-x-5 z-20 rounded-2xl bg-[#FFD700] text-black shadow-2xl">
+      <div className="campaign-mobile-action lg:hidden fixed inset-x-4 z-20 rounded-2xl bg-[#FFD700] text-black shadow-2xl">
         {notice && <p aria-live="polite" className="text-xs px-4 pt-3 truncate">{notice}</p>}
-        <button onClick={() => { setMobilePanel(mobilePanel === 'catalog' ? 'campaign' : 'catalog'); document.getElementById('portal-workspace-switch')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="w-full h-12 px-5 text-sm font-black flex items-center justify-between">
+        <button onClick={() => { setMobilePanel(mobilePanel === 'catalog' ? 'campaign' : 'catalog'); document.getElementById('portal-workspace-switch')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }); }} className="w-full min-h-12 px-4 text-sm font-black flex items-center justify-between">
           <span>{selected.length} in your campaign</span><span className="inline-flex items-center gap-1">{mobilePanel === 'catalog' ? 'Review campaign' : 'Browse marketing'}<ArrowRight size={14} /></span>
         </button>
       </div>

@@ -5,7 +5,6 @@ import { INFLUENCERS } from '../../../src/data/influencers'
 import { MARKETING_SERVICES, sectionForCreator } from '../../../src/lib/portalShared'
 import type { CatalogInfluencer } from '../../../src/lib/portalApi'
 import { SOUNDCLOUD_HOST_REFERENCES } from './soundcloudHosts'
-import { readHostAnalytics } from './soundcloudAnalytics'
 
 /** Only publish web links, never contact addresses. Spotify handles in the
  * legacy roster are curator aliases, not playlist IDs: don't invent URLs. */
@@ -49,6 +48,7 @@ export const SERVICE_BY_ID = new Map(MARKETING_SERVICES.map(s => [s.id, s]))
 export async function loadPortalCatalog() {
   const { readDiscovery, approvedCreators } = await import('./creatorDiscovery')
   const discovered = approvedCreators(await readDiscovery())
+  const { readHostAnalytics } = await import('./soundcloudAnalytics')
   const analytics = await readHostAnalytics()
   const byUrl = new Map(analytics.map(row => [row.profileUrl, row]))
   const soundcloud = SOUNDCLOUD_HOST_REFERENCES

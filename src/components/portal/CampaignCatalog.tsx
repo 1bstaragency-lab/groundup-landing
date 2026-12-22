@@ -60,7 +60,14 @@ function SectionAnalytics({ accounts, noun }: { accounts: CatalogInfluencer[]; n
       <dl className="flex flex-wrap gap-x-10 gap-y-4 mb-6">
         {stats.map(s => <div key={s.label} className="flex flex-col-reverse"><dt className="text-white/50 text-xs mt-0.5 first-letter:uppercase">{s.label}</dt><dd className="font-black text-2xl tracking-tight">{s.value}</dd></div>)}
       </dl>
-      <div className="grid md:grid-cols-2 gap-x-10 gap-y-6">
+      <details className="md:hidden mb-4 rounded-xl border border-white/10 p-3">
+        <summary className="text-xs font-bold text-white/70 cursor-pointer">Explore audience breakdown</summary>
+        <div className="space-y-4 mt-4">
+          <Bars title="Largest audiences" rows={top.map(a => ({ key: a.id, label: a.name, value: a.followers, text: fmtCompact(a.followers), hint: a.name }))} />
+          <Bars title="Audience size mix" rows={sizes.map(s => ({ key: s.label, label: s.label, value: s.value, text: String(s.value), hint: s.label }))} />
+        </div>
+      </details>
+      <div className="hidden md:grid md:grid-cols-2 gap-x-10 gap-y-6">
         <Bars title="Largest audiences" rows={top.map(a => ({ key: a.id, label: a.name, value: a.followers, text: fmtCompact(a.followers), hint: `${a.name}: ${a.followers.toLocaleString()} followers, ${a.engagementRate}% engagement` }))} />
         <Bars title="Audience size mix" rows={sizes.map(s => ({ key: s.label, label: s.label, value: s.value, text: String(s.value), hint: `${s.value} of ${accounts.length} ${noun} have ${s.label} followers` }))} />
       </div>
@@ -128,11 +135,11 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd }
   return (
     <Shell>
       <div style={themeStyle(section)}>
-      <div className="flex flex-wrap gap-2 mb-8" role="group" aria-label="Catalog sections">
+      <div className="campaign-channel-tabs flex gap-2 mb-6 md:mb-8 md:flex-wrap" role="group" aria-label="Catalog sections">
         {tabs.map(t => (
           <button key={t.id} onClick={() => pick(t.id)} aria-pressed={section === t.id}
             style={{ borderColor: THEMES[t.id].accent, color: section === t.id ? THEMES[t.id].ink : THEMES[t.id].accent, background: section === t.id ? THEMES[t.id].background : '#111111' }}
-            className="min-h-11 px-3.5 rounded-full text-xs font-bold border transition-colors focus-visible:outline-2 focus-visible:outline-offset-4">
+            className="min-h-11 shrink-0 px-3.5 rounded-full text-xs font-bold border transition-colors focus-visible:outline-2 focus-visible:outline-offset-4">
             <span aria-hidden="true">{THEMES[t.id].icon} </span>{t.label} <span className="opacity-60">{t.n}</span>
           </button>
         ))}
@@ -226,9 +233,9 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd }
 }
 
 const Shell = ({ children }: { children: ReactNode }) => (
-  <section id="portal-catalog" className="rounded-3xl border border-white/10 bg-white/[0.02] p-5 sm:p-6 scroll-mt-24">
+  <section id="portal-catalog" className="rounded-3xl border border-white/10 bg-white/[0.02] p-3 sm:p-6 scroll-mt-24">
     <h2 className="font-black text-2xl tracking-tight">2. Choose your marketing</h2>
-    <p className="text-white/55 text-sm leading-relaxed mt-2 mb-6">Choose a platform, explore a profile, then tap Add to build your campaign. On desktop, you can also drag cards into Your campaign.</p>
+    <p className="text-white/55 text-sm leading-relaxed mt-2 mb-5">Choose a platform, explore a profile, then tap Add to build your campaign. On desktop, you can also drag cards into Your campaign.</p>
     {children}
   </section>
 );

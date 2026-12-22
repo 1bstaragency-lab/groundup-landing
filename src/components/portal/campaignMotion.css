@@ -90,3 +90,43 @@
   }
   .campaign-builder .campaign-card { transform: none !important; }
 }
+
+@media (max-width: 767px) {
+  .campaign-channel-tabs {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    padding: 2px 2px 8px;
+  }
+  .campaign-builder .campaign-card {
+    transform: none;
+    box-shadow: 0 2px 0 #0004;
+  }
+  .campaign-builder input:not([type="range"]),
+  .campaign-builder textarea,
+  .campaign-builder select {
+    font-size: 16px;
+  }
+  .campaign-builder .campaign-intro {
+    min-height: 120px;
+    padding-top: 18px;
+    padding-bottom: 18px;
+  }
+  .campaign-builder .campaign-selected {
+    animation-duration: 180ms;
+  }
+}
+@media (max-width: 1023px) {
+  .campaign-builder { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .campaign-mobile-switch {
+    position: sticky;
+    top: 64px;
+    z-index: 19;
+    background: #151515;
+    box-shadow: 0 4px 15px #0007;
+  }
+  .campaign-mobile-action {
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+  .campaign-builder [data-lenis-prevent] { overscroll-behavior-y: auto; }
+}
