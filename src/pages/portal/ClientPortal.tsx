@@ -312,7 +312,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
           </div>
           <div className="campaign-orbit" aria-hidden="true">
             <span className="campaign-orbit-ring" /><span className="campaign-orbit-ring" /><span className="campaign-orbit-ring" />
-            <span className="campaign-orbit-core">G.</span>
+            <img className="campaign-orbit-core" src="/gu-icon.png" alt="" />
           </div>
         </div>
         <div className="flex items-center justify-between gap-3 mb-4">

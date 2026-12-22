@@ -37,14 +37,11 @@
 .campaign-orbit-ring:nth-child(3) { animation-delay: -6s; border-color: #61d9ffaa; }
 .campaign-orbit-core {
   position: absolute;
-  inset: 49px;
-  border-radius: 35%;
-  background: linear-gradient(145deg, #fff59c, #ffd700 45%, #b77b00);
-  color: #161000;
-  display: grid;
-  place-items: center;
-  font-weight: 900;
-  box-shadow: 0 0 32px #ffd70065;
+  left: 31px;
+  top: 49px;
+  width: 83px;
+  height: auto;
+  filter: drop-shadow(0 0 12px #ffd70055);
   animation: campaign-core 3s ease-in-out infinite;
 }
 @keyframes campaign-orbit {
@@ -82,7 +79,7 @@
 }
 @media (max-width: 480px) {
   .campaign-orbit { right: 0; width: 85px; height: 85px; opacity: .7; }
-  .campaign-orbit-core { inset: 29px; font-size: 10px; }
+  .campaign-orbit-core { left: 18px; top: 28px; width: 49px; }
   .campaign-intro { padding-right: 80px; }
 }
 @media (prefers-reduced-motion: reduce) {
