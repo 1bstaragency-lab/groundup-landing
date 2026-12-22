@@ -61,6 +61,7 @@ export interface PortalCampaign {
   budgetCents: number;
   goals: string;
   releaseLink: string;
+  releaseDate: string | null;
   items: CampaignItem[];
   status: CampaignStatus;
   stripeInvoiceId: string | null;

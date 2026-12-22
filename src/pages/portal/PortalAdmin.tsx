@@ -248,6 +248,7 @@ function CampaignDetail({ c, client, reload }: { c: PortalCampaign; client?: Adm
           <div>
             <Label>Goals</Label>
             <p className="text-white/60 text-xs whitespace-pre-line">{c.goals || '—'}</p>
+            {c.releaseDate && <><div className="h-4" /><Label>Release date</Label><p className="text-white/60 text-xs"><time dateTime={c.releaseDate}>{c.releaseDate}</time></p></>}
             {c.releaseLink && (<><div className="h-4" /><Label>Release link</Label>
               <a href={/^https?:\/\//.test(c.releaseLink) ? c.releaseLink : `https://${c.releaseLink}`} target="_blank" rel="noreferrer" className="text-[#FFD700] text-xs break-all hover:underline">{c.releaseLink}</a></>)}
           </div>

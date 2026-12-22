@@ -118,12 +118,22 @@ export default async (req: Request) => {
   }
 
   if (route === 'campaigns' && method === 'POST') {
-    const body = await readJson<{ title: string; budget: number; goals: string; releaseLink: string; soundClip?: { start: number; end: number; name: string } | null; items: { kind: string; id: string }[] }>(req)
+    const body = await readJson<{ title: string; budget: number; goals: string; releaseLink: string; releaseDate?: string | null; soundClip?: { start: number; end: number; name: string } | null; items: { kind: string; id: string }[] }>(req)
     const title = str(body.title, 200)
     const budget = Math.round(Number(body.budget))
     if (!title) return error(400, 'Give your campaign a name.')
     if (!Number.isFinite(budget) || budget < MIN_BUDGET || budget > MAX_BUDGET) {
       return error(400, `Budget must be between $${MIN_BUDGET} and $${MAX_BUDGET.toLocaleString()}.`)
+    }
+
+    const releaseDate = body.releaseDate || null
+    if (releaseDate !== null) {
+      if (typeof releaseDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ||
+          releaseDate < '1900-01-01' || releaseDate > '9999-12-31' ||
+          !Number.isFinite(Date.parse(releaseDate)) ||
+          new Date(releaseDate).toISOString().slice(0, 10) !== releaseDate) {
+        return error(400, 'Enter a valid release date.')
+      }
     }
 
     const catalog = await loadPortalCatalog()
@@ -158,6 +168,7 @@ export default async (req: Request) => {
       budgetCents: budget * 100,
       goals: str(body.goals, 5000),
       releaseLink: str(body.releaseLink, 500),
+      releaseDate,
       items,
       status: 'submitted',
     }).returning()

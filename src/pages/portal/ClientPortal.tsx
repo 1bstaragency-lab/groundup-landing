@@ -31,6 +31,10 @@ import { RolloutWelcome } from '../../components/portal/RolloutWelcome';
 import type { RolloutPlan } from '../../lib/rolloutPlan';
 import { ClientSchedule } from '../../components/portal/CampaignSchedule';
 
+function formatReleaseDate(value: string) {
+  return new Date(value + 'T12:00:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+}
+
 const inputCls = 'w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-sm outline-none focus:border-[#FFD700]/50 transition-colors placeholder:text-white/25';
 const btnGold = 'inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-[#FFD700] text-black text-[11px] font-black uppercase tracking-widest disabled:opacity-40 transition-opacity';
 const btnGhost = 'inline-flex items-center justify-center gap-2 h-10 px-4 rounded-full border border-white/10 text-white/70 hover:text-white hover:border-white/25 text-[11px] font-black uppercase tracking-widest transition-colors';
@@ -245,6 +249,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
   const [title, setTitle] = useState('');
   const [goals, setGoals] = useState('');
   const [releaseLink, setReleaseLink] = useState('');
+  const [releaseDate, setReleaseDate] = useState('');
   const [soundClip, setSoundClip] = useState<SoundClip | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -310,9 +315,9 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
     setSubmitting(true);
     try {
       const res = await post<{ campaign: { id: number; invoiceUrl: string | null } }>('/api/portal/campaigns', {
-        title, budget, goals, releaseLink, soundClip: selected.some(s => s.section === 'tiktok') ? soundClip : null, items: selected.map(s => ({ kind: s.kind, id: s.id })),
+        title, budget, goals, releaseLink, releaseDate: releaseDate || null, soundClip: selected.some(s => s.section === 'tiktok') ? soundClip : null, items: selected.map(s => ({ kind: s.kind, id: s.id })),
       });
-      setSelected([]); setTitle(''); setGoals(''); setReleaseLink(''); setSoundClip(null);
+      setSelected([]); setTitle(''); setGoals(''); setReleaseLink(''); setReleaseDate(''); setSoundClip(null);
       onSubmitted(res.campaign.id);
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
@@ -452,6 +457,10 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
 
           {selected.some(s => s.section === 'tiktok') && <SoundTrim value={soundClip} onChange={setSoundClip} />}
           <textarea aria-label="Campaign goals" className={`${inputCls} h-24 py-3 mt-4 resize-none`} placeholder="Goals, target audience, anything we should know" value={goals} onChange={e => setGoals(e.target.value)} maxLength={5000} />
+          <label className="block mt-4 text-xs text-white/70">
+            Release date <span className="text-white/40">(optional)</span>
+            <input type="date" className={`${inputCls} mt-2 [color-scheme:dark]`} value={releaseDate} onChange={e => setReleaseDate(e.target.value)} />
+          </label>
           <input aria-label="Song or release link" className={`${inputCls} mt-3`} placeholder="Song / release link (optional)" inputMode="url" value={releaseLink} onChange={e => setReleaseLink(e.target.value)} maxLength={500} />
 
           {bundleStartingTotal > 0 && <div className="mt-4 rounded-xl border border-white/10 p-3 text-xs text-white/65">
@@ -547,6 +556,7 @@ function CampaignCard({ c, highlight }: { c: PortalCampaign; highlight: boolean 
           <UpdatesTimeline updates={c.updates} />
         </div>
         <div>
+          {c.releaseDate && <p className="text-white/70 text-xs mb-4">Release date · <time dateTime={c.releaseDate}>{formatReleaseDate(c.releaseDate)}</time></p>}
           <h3 className="font-bold text-sm mb-4">Schedule</h3>
           <div className="mb-8"><ClientSchedule entries={c.schedule} /></div>
           <button onClick={() => setShowItems(s => !s)} className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 hover:text-white mb-3">

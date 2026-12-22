@@ -1,4 +1,4 @@
-import { pgTable, serial, text, timestamp, integer, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, timestamp, integer, jsonb, index, date } from "drizzle-orm/pg-core";
 
 /** A client company/artist that can sign in to the campaign portal. */
 export const portalClients = pgTable("portal_clients", {
@@ -32,6 +32,7 @@ export const portalCampaigns = pgTable(
     title: text().notNull(),
     budgetCents: integer("budget_cents").notNull(),
     goals: text().notNull().default(""),
+    releaseDate: date("release_date", { mode: "string" }),
     releaseLink: text("release_link").notNull().default(""),
     items: jsonb().$type<CampaignItem[]>().notNull().default([]),
     status: text().notNull().default("submitted"),

@@ -1,0 +1,1 @@
+ALTER TABLE "portal_campaigns" ADD COLUMN "release_date" date;
