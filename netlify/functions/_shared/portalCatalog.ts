@@ -18,22 +18,34 @@ function publicLink(i: (typeof INFLUENCERS)[number]) {
   return { profileUrl: null, profileLinkLabel: undefined };
 }
 
-export const PORTAL_INFLUENCERS: CatalogInfluencer[] = INFLUENCERS.map(i => ({
+// The legacy TikTok roster contains unsupported names and metrics. Keep only
+// profiles with public evidence until additional creators are reviewed.
+const verifiedTikTok: Record<string, number> = {
+  t36: 1_900_000, t37: 1_600_000, t38: 1_300_000, t6: 23_100,
+}
+export const PORTAL_INFLUENCERS: CatalogInfluencer[] = INFLUENCERS.filter(i => i.platform !== 'TikTok' || i.id in verifiedTikTok).map(i => ({
   id: i.id,
-  name: i.name,
+  name: i.id === 't6' ? 'Home of Black Music History' : i.name,
   handle: i.handle,
   ...publicLink(i),
   platform: i.platform,
   section: sectionForCreator(i.platform, i.category),
-  followers: i.followers,
+  followers: verifiedTikTok[i.id] ?? i.followers,
+  metricsVerified: i.platform === 'TikTok' ? false : undefined,
   tier: i.tier ?? null,
   category: i.category ?? null,
   niche: i.niche,
   location: i.location,
-  avgViews: i.avgViews ?? null,
-  engagementRate: i.engagementRate,
+  avgViews: i.platform === 'TikTok' ? null : i.avgViews ?? null,
+  engagementRate: i.platform === 'TikTok' ? 0 : i.engagementRate,
 }))
 
 export const PORTAL_CATALOG = { influencers: PORTAL_INFLUENCERS, services: MARKETING_SERVICES }
 export const INFLUENCER_BY_ID = new Map(PORTAL_INFLUENCERS.map(i => [i.id, i]))
 export const SERVICE_BY_ID = new Map(MARKETING_SERVICES.map(s => [s.id, s]))
+
+export async function loadPortalCatalog() {
+  const { readDiscovery, approvedCreators } = await import('./creatorDiscovery')
+  const discovered = approvedCreators(await readDiscovery())
+  return { influencers: [...PORTAL_INFLUENCERS, ...discovered], services: MARKETING_SERVICES }
+}

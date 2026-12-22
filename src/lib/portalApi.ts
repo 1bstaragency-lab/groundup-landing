@@ -8,6 +8,7 @@ export interface CatalogInfluencer {
   handle: string;
   profileUrl?: string | null;
   profileLinkLabel?: string;
+  metricsVerified?: boolean;
   platform: string;
   section: CatalogSection;
   followers: number;

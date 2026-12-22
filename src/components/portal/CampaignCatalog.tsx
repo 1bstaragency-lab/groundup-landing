@@ -44,7 +44,7 @@ const SIZES = [
 
 function SectionAnalytics({ accounts, noun }: { accounts: CatalogInfluencer[]; noun: string }) {
   const views = median(accounts.flatMap(a => a.avgViews ? [a.avgViews] : []));
-  const engagement = median(accounts.map(a => a.engagementRate));
+  const engagement = median(accounts.filter(a => a.metricsVerified !== false).map(a => a.engagementRate));
   const top = [...accounts].sort((a, b) => b.followers - a.followers).slice(0, 5);
   const sizes = SIZES.map((s, i) => ({ label: s.label, value: accounts.filter(a => a.followers >= s.min && (i === 0 || a.followers < SIZES[i - 1].min)).length }));
   const stats = [
@@ -197,7 +197,7 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd }
                   <div className="flex gap-5 mt-3 pt-3 border-t border-white/5">
                     <Stat label="Followers" value={fmtCompact(i.followers)} />
                     {i.avgViews ? <Stat label="Avg views" value={fmtCompact(i.avgViews)} /> : null}
-                    <Stat label="Engagement" value={`${i.engagementRate}%`} />
+                    {i.metricsVerified !== false && <Stat label="Engagement" value={`${i.engagementRate}%`} />}
                   </div>
                 </article>
               );

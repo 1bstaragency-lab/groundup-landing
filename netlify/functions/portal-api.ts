@@ -14,7 +14,7 @@ import type { Config } from '@netlify/functions'
 import { eq } from 'drizzle-orm'
 import { db } from '../../db/index.js'
 import { portalCampaigns, portalClients, portalCustomRequests, portalUpdates, type CampaignItem } from '../../db/schema.js'
-import { PORTAL_CATALOG, INFLUENCER_BY_ID, SERVICE_BY_ID } from './_shared/portalCatalog'
+import { loadPortalCatalog, SERVICE_BY_ID } from './_shared/portalCatalog'
 import { MAX_BUDGET, MIN_BUDGET } from '../../src/lib/portalShared'
 import {
   CLIENT_COOKIE, clearCookie, clientForSupabaseToken, clientSessionCookie, createInvoiceForCampaign, error,
@@ -87,7 +87,7 @@ export default async (req: Request) => {
   }
 
   if (route === 'catalog' && method === 'GET') {
-    return json(PORTAL_CATALOG)
+    return json(await loadPortalCatalog())
   }
 
   if (route === 'campaigns' && method === 'GET') {
@@ -110,6 +110,8 @@ export default async (req: Request) => {
       return error(400, `Budget must be between $${MIN_BUDGET} and $${MAX_BUDGET.toLocaleString()}.`)
     }
 
+    const catalog = await loadPortalCatalog()
+    const creators = new Map(catalog.influencers.map(i => [i.id, i]))
     const seen = new Set<string>()
     const items: CampaignItem[] = []
     for (const raw of Array.isArray(body.items) ? body.items.slice(0, 200) : []) {
@@ -117,7 +119,7 @@ export default async (req: Request) => {
       if (seen.has(key)) continue
       seen.add(key)
       if (raw?.kind === 'influencer') {
-        const i = INFLUENCER_BY_ID.get(String(raw.id))
+        const i = creators.get(String(raw.id))
         if (i) items.push({ kind: 'influencer', id: i.id, name: i.name, section: i.section, detail: `${i.handle} · ${i.platform} · ${shortNum(i.followers)} followers` })
       } else if (raw?.kind === 'service') {
         const s = SERVICE_BY_ID.get(String(raw.id))

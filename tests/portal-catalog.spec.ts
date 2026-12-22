@@ -16,9 +16,9 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('catalog preserves every source creator and marketing effort without contact fields', () => {
-  expect(PORTAL_CATALOG.influencers).toHaveLength(253)
-  expect(PORTAL_CATALOG.influencers.map(i => i.id)).toEqual(INFLUENCERS.map(i => i.id))
-  expect(new Set(PORTAL_CATALOG.influencers.map(i => i.id)).size).toBe(INFLUENCERS.length)
+  expect(PORTAL_CATALOG.influencers).toHaveLength(INFLUENCERS.filter(i => i.platform !== 'TikTok' || ['t36', 't37', 't38', 't6'].includes(i.id)).length)
+  expect(PORTAL_CATALOG.influencers.map(i => i.id)).toEqual(INFLUENCERS.filter(i => i.platform !== 'TikTok' || ['t36', 't37', 't38', 't6'].includes(i.id)).map(i => i.id))
+  expect(new Set(PORTAL_CATALOG.influencers.map(i => i.id)).size).toBe(PORTAL_CATALOG.influencers.length)
   expect(PORTAL_CATALOG.services).toEqual(MARKETING_SERVICES)
   expect(PORTAL_CATALOG.services).toHaveLength(8)
   for (const creator of PORTAL_CATALOG.influencers) {
@@ -44,7 +44,7 @@ test('every catalog entry sits in exactly one section with its own analytics', a
       await expect(page.getByRole('group', { name: 'Section analytics' })).toContainText('Combined followers')
     } else await expect(page.getByRole('group', { name: 'Section analytics' })).toHaveCount(0)
   }
-  expect(total).toBe(INFLUENCERS.length + MARKETING_SERVICES.length)
+  expect(total).toBe(PORTAL_CATALOG.influencers.length + MARKETING_SERVICES.length)
 })
 
 test('cards drag into the campaign and selection survives switching sections', async ({ page }) => {
@@ -64,14 +64,14 @@ test('cards drag into the campaign and selection survives switching sections', a
 test('search covers the whole roster, adds once and recovers from no results', async ({ page }) => {
   await page.goto('/portal')
   await sections(page).getByRole('button', { name: /^Everything/ }).click()
-  const creator = INFLUENCERS[INFLUENCERS.length - 1]
+  const creator = PORTAL_CATALOG.influencers[PORTAL_CATALOG.influencers.length - 1]
   await page.getByRole('textbox', { name: 'Search this section' }).fill(creator.handle)
   await page.getByRole('button', { name: `Add ${creator.name}`, exact: true }).click()
   await expect(page.getByRole('button', { name: `${creator.name} added`, exact: true })).toBeDisabled()
   await expect(page.getByText('1 selected', { exact: true })).toBeVisible()
   await page.getByRole('textbox', { name: 'Search this section' }).fill('no-such-thing')
   await page.getByRole('button', { name: 'Clear search' }).click()
-  await expect(page.getByRole('status')).toContainText(`of ${INFLUENCERS.length}`)
+  await expect(page.getByRole('status')).toContainText(`of ${PORTAL_CATALOG.influencers.length}`)
 })
 
 test('catalog failure offers retry rather than an empty roster', async ({ page }) => {

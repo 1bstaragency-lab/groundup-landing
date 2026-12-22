@@ -35,3 +35,9 @@ Platform tabs, charts and cards use channel-specific accents; Everything retains
 The catalog publishes a public profile URL and label, without exposing raw email or contact fields. Standard social handles produce platform links. Spotify aliases are not playlist IDs: those entries link to the saved public curator Instagram profile and explicitly say the playlist link awaits verification. A validated HTTPS profileUrl can be supplied in the roster for a specific playlist or publication.
 
 Client sign-in and registration reuse AuthOrbitPanel, including its original orbiting platform logos. Reduced-motion preferences stop the animation.
+
+## TikTok discovery
+
+The client catalog now limits legacy TikTok entries to publicly sourced snapshots. Counts are approximate and can change. TikTok engagement and view figures are withheld until verified. Sources used for the initial snapshots include [Jaylen & Kelsey](https://tokranks.com/creator/jaygonalwaysputakonit), [Jaaliyahtv](https://tokranks.com/all/tags/hypicus), [Nefertiti](https://kolens.ai/k/nefertiti061), and [Home of Black Music History](https://tokranks.com/fr/creator/blackmusiccentral).
+
+The Netlify `tiktok-creator-discovery` scheduled function runs Mondays at 14:00 UTC. It uses `ANTHROPIC_API_KEY` with Anthropic web search enabled and stores candidates in the existing portal settings table. Search incurs provider usage charges. Open `/portal/admin` and select **TikTok discovery** to review the public profile, bio excerpt, and business contact. Only approved candidates appear in the client catalog. Business emails stay on the admin side. Search results may be incomplete or inaccurate, so verify the profile and bio before approval. If search fails, previous results are retained. Netlify scheduled functions run on published deploys; verify the first run in function logs.

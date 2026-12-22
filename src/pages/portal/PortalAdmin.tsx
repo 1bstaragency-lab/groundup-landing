@@ -47,7 +47,7 @@ export default function PortalAdmin() {
 const Spinner = () => <div className="flex justify-center py-32"><Loader2 className="animate-spin text-white/30" size={20} /></div>;
 
 // ─────────────────────────────────────────────────────────────────────────────
-type Tab = 'campaigns' | 'schedule' | 'clients' | 'requests';
+type Tab = 'campaigns' | 'schedule' | 'clients' | 'requests' | 'discovery';
 
 function Console() {
   const [data, setData] = useState<Overview | null>(null);
@@ -86,7 +86,7 @@ function Console() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <nav className="flex p-1 rounded-full bg-white/[0.04] border border-white/10">
-          {([['campaigns', 'Campaigns', <Megaphone size={13} key="a" />], ['schedule', 'Schedule', <CalendarClock size={13} key="s" />], ['clients', 'Clients', <Users size={13} key="b" />], ['requests', `Custom requests${newRequests ? ` (${newRequests})` : ''}`, <Inbox size={13} key="c" />]] as const).map(([id, label, icon]) => (
+          {([['campaigns', 'Campaigns', <Megaphone size={13} key="a" />], ['schedule', 'Schedule', <CalendarClock size={13} key="s" />], ['clients', 'Clients', <Users size={13} key="b" />], ['requests', `Custom requests${newRequests ? ` (${newRequests})` : ''}`, <Inbox size={13} key="c" />], ['discovery', 'TikTok discovery', <Users size={13} key="d" />]] as const).map(([id, label, icon]) => (
             <button key={id} onClick={() => setTab(id)}
               className={`inline-flex items-center gap-2 h-9 px-4 rounded-full text-[11px] font-black uppercase tracking-wider ${tab === id ? 'bg-[#FFD700] text-black' : 'text-white/50 hover:text-white'}`}>
               {icon}{label}
@@ -98,6 +98,7 @@ function Console() {
       {tab === 'campaigns' && <Campaigns data={data} reload={load} selectedId={selectedId} setSelectedId={setSelectedId} />}
       {tab === 'schedule' && <ScheduleAgenda campaigns={data.campaigns} reload={load} onOpen={id => { setSelectedId(id); setTab('campaigns'); }} />}
       {tab === 'clients' && <Clients clients={data.clients} campaigns={data.campaigns} reload={load} />}
+      {tab === 'discovery' && <CreatorDiscovery />}
       {tab === 'requests' && <Requests requests={data.requests} reload={load} />}
     </>
   );
@@ -393,4 +394,33 @@ function Requests({ requests, reload }: { requests: CustomRequest[]; reload: () 
       ))}
     </div>
   );
+}
+
+interface DiscoveryRow { handle: string; name: string; sourceUrl: string; bioExcerpt: string; businessEmail: string; foundAt: string; followers: number | null; status: string }
+function CreatorDiscovery() {
+  const [rows, setRows] = useState<DiscoveryRow[] | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try { const data = await api<{ candidates: DiscoveryRow[] }>('/api/portal-admin/creator-discovery'); setRows(data.candidates); setError(''); }
+    catch { setError('Could not load discovery results.'); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  async function review(handle: string, status: 'approved' | 'rejected') {
+    setBusy(true);
+    try { await patch('/api/portal-admin/creator-discovery', { handle, status, reviewed: status === 'approved' }); await load(); }
+    catch { setError('Could not save review.'); }
+    finally { setBusy(false); }
+  }
+  return <section className="space-y-4"><h2 className="text-xl font-black">TikTok discovery</h2>
+    <p className="text-sm text-white/60">Search runs Mondays at 10 a.m. Eastern during daylight saving time, 9 a.m. otherwise. Check the profile and business bio before approving a listing.</p>
+    {error && <p role="alert">{error} <button onClick={load} className={btnGhost}>Retry</button></p>}
+    {rows?.length === 0 && <p className="text-white/60">No candidates yet. The weekly search requires Anthropic web search access.</p>}
+    {rows?.map(r => <article key={r.handle} className="rounded-2xl border border-white/10 p-5 space-y-2">
+      <h3 className="font-bold">{r.name} · @{r.handle}</h3><p className="text-xs text-white/60">{r.status} · Found {fmtDate(r.foundAt)} · Followers {r.followers ?? 'unknown'}</p>
+      <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[#FFD700] underline">Open TikTok profile</a>
+      <p className="text-sm text-white/70">{r.bioExcerpt}</p><p className="text-sm">Business contact: {r.businessEmail}</p>
+      <div className="flex gap-3"><button disabled={busy} className={btnGold} onClick={() => review(r.handle, 'approved')}>Approve after checking</button><button disabled={busy} className={btnGhost} onClick={() => review(r.handle, 'rejected')}>Reject</button></div>
+    </article>)}
+  </section>;
 }

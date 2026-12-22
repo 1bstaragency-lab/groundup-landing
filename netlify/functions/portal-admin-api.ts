@@ -15,6 +15,7 @@
  *   DELETE updates/:id
  *   PATCH  requests/:id { status }
  */
+import { readDiscovery, saveDiscovery } from './_shared/creatorDiscovery'
 import type { Config } from '@netlify/functions'
 import { desc, eq } from 'drizzle-orm'
 import { db } from '../../db/index.js'
@@ -60,6 +61,19 @@ export default async (req: Request) => {
   }
 
   if (!(await isAdmin(req))) return error(401, 'Not signed in')
+
+  if (route === 'creator-discovery' && method === 'GET') return json({ candidates: await readDiscovery() })
+  if (route === 'creator-discovery' && method === 'PATCH') {
+    const body = await readJson<{ handle: string; status: string; reviewed: boolean }>(req)
+    if (!body.handle || !['approved', 'rejected'].includes(body.status ?? '')) return error(400, 'Invalid review')
+    if (body.status === 'approved' && body.reviewed !== true) return error(400, 'Verify the public bio and profile first')
+    const candidates = await readDiscovery()
+    const candidate = candidates.find(c => c.handle === body.handle)
+    if (!candidate) return error(404, 'Candidate not found')
+    candidate.status = body.status as 'approved' | 'rejected'
+    await saveDiscovery(candidates)
+    return json({ ok: true })
+  }
 
   if (route === 'me') return json({ ok: true })
 
