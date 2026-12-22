@@ -10,11 +10,11 @@ The saved marketing services are:
 
 - TikTok UGC Sound Push
 - Meme & Fan Page Network
-- Playlist Pitching
-- Paid Social Ads
-- Press & Blog Features
+- Spotify Playlist Push
+- Meta / Instagram / TikTok Ads
+- Twitter / Media Blog Release Push
 - Short-form Content Pack
-- YouTube Promotion
+- YouTube Reactors
 - Rollout Strategy Session
 
 Design follows the live website and the existing portal preview: black surfaces, restrained white borders, warm-white type, gold pill controls, and Instrument Serif accents. Saved roster metrics are labeled as saved data, not a fresh platform sync.
@@ -27,3 +27,11 @@ No external CRM, ad account, Discord outreach list, or private Drive file was co
 - `npm run test:portal` after `npx playwright install chromium`, or `PLAYWRIGHT_CHANNEL=chrome npm run test:portal` with Chrome installed.
 
 Browser tests use mocked portal APIs and a dummy Supabase project. They do not create real accounts, submit real campaigns, send outreach, or create Stripe invoices. Production invoice and database configuration remain the existing portal's deployment requirements.
+
+## Platform styling and bundles
+
+Platform tabs, charts and cards use channel-specific accents; Everything retains GroundUp yellow. Bundles retain stable service IDs. Starting prices are TikTok $750, paid social $500, Twitter/blogs $600 and YouTube $700; Spotify and other unpriced services show Request pricing. Estimated reach is labeled as an estimate. Selected bundle starting prices are summarized independently of the existing campaign budget/invoice flow.
+
+The catalog publishes a public profile URL and label, without exposing raw email or contact fields. Standard social handles produce platform links. Spotify aliases are not playlist IDs: those entries link to the saved public curator Instagram profile and explicitly say the playlist link awaits verification. A validated HTTPS profileUrl can be supplied in the roster for a specific playlist or publication.
+
+Client sign-in and registration reuse AuthOrbitPanel, including its original orbiting platform logos. Reduced-motion preferences stop the animation.

@@ -87,9 +87,10 @@ function OrbitRing({
 
 export const AuthOrbitPanel = memo(function AuthOrbitPanel() {
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-black select-none">
+    <div className="auth-orbit-panel relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-black select-none">
       {/* Keyframes */}
       <style>{`
+        @media (prefers-reduced-motion: reduce) { .auth-orbit-panel * { animation: none !important; } }
         @keyframes orbit-cw  { to { transform: rotate( 360deg); } }
         @keyframes orbit-ccw { to { transform: rotate(-360deg); } }
         @keyframes gold-pulse {

@@ -40,9 +40,9 @@ async function authenticate(page: Page, temporary = false) {
   }, { session, temporary })
 }
 
-test('client signup remains available while public registration stays on the waitlist', async ({ page }) => {
+test('public signup and client signup remain available', async ({ page }) => {
   await page.goto('/signup')
-  await expect(page).toHaveURL(/\/waitlist$/)
+  await expect(page).toHaveURL(/\/signup$/)
   await page.goto('/client/signup')
   await expect(page.getByRole('button', { name: 'Create Account' })).toBeVisible()
 })
@@ -156,4 +156,16 @@ test('mobile account dashboard fits and supports profile navigation', async ({ p
   await expect(page.getByRole('heading', { name: 'Your account access' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await expect(page.getByRole('link', { name: /Manage your artist profile/ })).toHaveAttribute('href', '/dashboard/profile')
+})
+
+test('client sign-in restores the animated platform wheel and respects reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/client/login')
+  const wheel = page.getByRole('region', { name: 'GroundUp platform wheel' })
+  await expect(wheel).toBeVisible()
+  await expect(wheel.getByRole('img', { name: 'GrounduP', exact: true })).toBeVisible()
+  await expect(wheel.getByRole('img', { name: 'Spotify', exact: true })).toBeVisible()
+  await expect(wheel.locator('[style*="orbit-cw"]').first()).toHaveCSS('animation-name', 'orbit-cw')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(wheel.locator('[style*="orbit-cw"]').first()).toHaveCSS('animation-name', 'none')
 })

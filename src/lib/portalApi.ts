@@ -6,6 +6,8 @@ export interface CatalogInfluencer {
   id: string;
   name: string;
   handle: string;
+  profileUrl?: string | null;
+  profileLinkLabel?: string;
   platform: string;
   section: CatalogSection;
   followers: number;

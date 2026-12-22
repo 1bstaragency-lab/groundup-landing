@@ -3,7 +3,7 @@
  *
  * Clients sign in with their verified website account (/client/login) or
  * with an access code from the GrounduP team, set a budget ($350 to $10,000; above that is a custom plan
- * request), drag influencers and marketing efforts into a campaign and
+ * request), drag influencers and marketing bundles into a campaign and
  * submit it. Submitting creates a Stripe invoice; once it's paid the
  * campaign enters the start sequence and admin-posted updates show up
  * in the campaign timeline.
@@ -11,9 +11,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import {
-  ArrowRight, Check, Crown, GripVertical, KeyRound, LayoutGrid, Loader2, LogOut, Megaphone, Plus, RefreshCw,
-  Send, Users, Wallet, X,
+  ArrowRight, Check, Crown, GripVertical, KeyRound, LayoutGrid, Loader2, LogOut, Megaphone, RefreshCw,
+  Send, Users, Volume2, VolumeX, Wallet, X,
 } from 'lucide-react';
+import { playCampaignPop } from '../../lib/campaignFeedback';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabaseClient';
 import { MAX_BUDGET, MIN_BUDGET, formatUSD, groupBySection } from '../../lib/portalShared';
@@ -195,7 +196,7 @@ function Dashboard({ client }: { client: PortalClient }) {
           { label: 'Your campaigns', value: campaigns?.length },
           { label: 'In progress', value: campaigns?.filter(c => ['kickoff', 'outreach', 'production', 'live', 'reporting'].includes(c.status)).length },
           { label: 'Creator selections', value: campaigns?.reduce((sum, c) => sum + c.items.filter(i => i.kind === 'influencer').length, 0) },
-          { label: 'Efforts requested', value: campaigns?.reduce((sum, c) => sum + c.items.filter(i => i.kind === 'service').length, 0) },
+          { label: 'Bundles requested', value: campaigns?.reduce((sum, c) => sum + c.items.filter(i => i.kind === 'service').length, 0) },
         ].map(stat => <div key={stat.label} className="rounded-2xl border border-white/10 p-4 bg-white/[0.02]"><p className="font-black text-2xl">{stat.value ?? '—'}</p><p className="text-white/50 text-[10px] font-bold uppercase tracking-widest mt-1">{stat.label}</p></div>)}
       </div>
       {campaignError && <div role="alert" className="mb-6 rounded-2xl border border-[#FFD700]/25 p-4 text-sm text-white/70">{campaignError} <button onClick={loadCampaigns} disabled={refreshing} className="text-[#FFD700] underline ml-2">{refreshing ? 'Refreshing…' : 'Retry campaigns'}</button></div>}
@@ -227,6 +228,10 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [soundEnabled, setSoundEnabled] = useState(() => { try { return localStorage.getItem('gup-campaign-sound') !== 'off'; } catch { return true; } });
+  function toggleSound() { const next = !soundEnabled; setSoundEnabled(next); try { localStorage.setItem('gup-campaign-sound', next ? 'on' : 'off'); } catch { /* session-only preference */ } }
+  const [mobilePanel, setMobilePanel] = useState<'catalog' | 'campaign'>('catalog');
 
   const loadCatalog = useCallback(async () => {
     setCatalogError(null);
@@ -238,7 +243,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
     } catch (e) {
       setCatalogError(e instanceof ApiError && e.status === 401
         ? 'Your session expired. Sign in again to browse the creator network.'
-        : 'We couldn’t load the creator network and marketing efforts. Please try again.');
+        : 'We couldn’t load the creator network and marketing bundles. Please try again.');
     }
   }, []);
 
@@ -250,13 +255,16 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
     if (!catalog || selectedKeys.has(`${p.kind}:${p.id}`)) return;
     if (p.kind === 'influencer') {
       const i = catalog.influencers.find(x => x.id === p.id);
+      if (i) { setNotice(`${i.name} added to your campaign.`); playCampaignPop(soundEnabled); }
       if (i) setSelected(s => s.some(x => x.kind === 'influencer' && x.id === i.id) ? s : [...s, { kind: 'influencer', id: i.id, name: i.name, section: i.section, detail: `${i.handle} · ${i.platform} · ${fmtCompact(i.followers)}` }]);
     } else {
       const s = catalog.services.find(x => x.id === p.id);
-      if (s) setSelected(cur => cur.some(x => x.kind === 'service' && x.id === s.id) ? cur : [...cur, { kind: 'service', id: s.id, name: s.name, section: s.section, detail: s.category }]);
+      if (s) { setNotice(`${s.name} added to your campaign.`); playCampaignPop(soundEnabled); }
+      if (s) setSelected(cur => cur.some(x => x.kind === 'service' && x.id === s.id) ? cur : [...cur, { kind: 'service', id: s.id, name: s.name, section: s.section, detail: s.startingPrice ? `From ${formatUSD(s.startingPrice * 100)}` : 'Request pricing' }]);
     }
   }
-  const remove = (key: string) => setSelected(s => s.filter(x => `${x.kind}:${x.id}` !== key));
+  const remove = (key: string) => { setSelected(s => s.filter(x => `${x.kind}:${x.id}` !== key)); setNotice('Selection removed from your campaign.'); };
+  const bundleStartingTotal = selected.reduce((total, item) => total + (item.kind === 'service' ? catalog?.services.find(s => s.id === item.id)?.startingPrice ?? 0 : 0), 0);
 
   function setBudgetFromText(v: string) {
     setBudgetText(v);
@@ -276,7 +284,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
   async function submit() {
     setErr(null);
     if (!title.trim()) { setErr('Give your campaign a name.'); return; }
-    if (selected.length === 0) { setErr('Drag at least one influencer or marketing effort into your campaign.'); return; }
+    if (selected.length === 0) { setErr('Add at least one influencer or marketing bundle to your campaign.'); return; }
     if (overMax || underMin) { setErr(`Set a budget between ${formatUSD(MIN_BUDGET * 100)} and ${formatUSD(MAX_BUDGET * 100)}.`); return; }
     setSubmitting(true);
     try {
@@ -293,15 +301,21 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
   const pct = ((budget - MIN_BUDGET) / (MAX_BUDGET - MIN_BUDGET)) * 100;
 
   return (
-    <div className="grid lg:grid-cols-[1fr_380px] gap-6 items-start">
-      <div className="space-y-6 min-w-0">
+    <div className="grid lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] gap-6 items-start">
+      <div className="lg:col-span-2 min-w-0">
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <p className="text-white/60 text-sm">Curate your next release.</p>
+          <button onClick={toggleSound} aria-pressed={soundEnabled} aria-label="Campaign sound effects" className="min-h-11 px-3 flex items-center gap-2 rounded-full border border-white/15 text-xs text-white/70">{soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}Sound {soundEnabled ? 'on' : 'off'}</button>
+        </div>
         {/* ── Budget ── */}
         <Card>
-          <div className="flex items-center gap-2 mb-5">
+          <details>
+          <summary className="flex items-center gap-2 cursor-pointer list-none">
             <Wallet size={14} className="text-[#FFD700]" />
             <h2 className="font-black text-xl tracking-tight">1. Set your budget</h2>
-          </div>
-          <div className="grid md:grid-cols-[1fr_auto] gap-6 items-center">
+            <span className="ml-auto text-[#FFD700] font-black">{formatUSD(budget * 100)}</span><span className="text-white/50 text-xs">Edit +</span>
+          </summary>
+          <div className="grid md:grid-cols-[1fr_auto] gap-6 items-center mt-6">
             <div>
               <div className="flex items-baseline gap-3 mb-4">
                 <span className="font-black tracking-tighter text-5xl">{formatUSD(budget * 100)}</span>
@@ -346,14 +360,23 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
               <span className="inline-flex items-center gap-1 text-[#FFD700] text-[10px] font-black uppercase tracking-widest">Contact us <ArrowRight size={11} /></span>
             </button>
           </div>
+          </details>
         </Card>
 
-        {/* ── Catalog ── */}
+      </div>
+
+      <div id="portal-workspace-switch" className="lg:hidden scroll-mt-20 flex rounded-full border border-white/15 p-1" aria-label="Campaign workspace">
+        <button onClick={() => setMobilePanel('catalog')} aria-pressed={mobilePanel === 'catalog'} className={`flex-1 h-11 rounded-full text-sm font-bold ${mobilePanel === 'catalog' ? 'bg-white text-black' : 'text-white/70'}`}>Browse marketing</button>
+        <button onClick={() => setMobilePanel('campaign')} aria-pressed={mobilePanel === 'campaign'} className={`flex-1 h-11 rounded-full text-sm font-bold ${mobilePanel === 'campaign' ? 'bg-[#FFD700] text-black' : 'text-white/70'}`}>Your campaign ({selected.length})</button>
+      </div>
+
+      {/* Keep the catalog beside the drop zone; only the catalog scrolls. */}
+      <div data-lenis-prevent className={`${mobilePanel === 'catalog' ? 'block' : 'hidden'} lg:block min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto rounded-3xl overscroll-contain pb-20 lg:pb-0`}>
         <CampaignCatalog catalog={catalog} error={catalogError} onRetry={loadCatalog} selectedKeys={selectedKeys} onAdd={add} />
       </div>
 
       {/* ── Campaign drop zone ── */}
-      <aside className="lg:sticky lg:top-20 space-y-4">
+      <aside data-lenis-prevent className={`${mobilePanel === 'campaign' ? 'block' : 'hidden'} lg:block min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto overscroll-contain space-y-4 pb-20 lg:pb-0`}>
         <div
           id="your-campaign"
           onDragOver={e => { e.preventDefault(); setDragOver(true); }}
@@ -365,13 +388,15 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
             <h2 className="font-black text-xl tracking-tight">3. Your campaign</h2>
             <span className="text-white/40 text-[11px] font-bold">{selected.length} selected</span>
           </div>
-          <input className={inputCls} placeholder="Campaign name, e.g. “Summer single launch”" value={title} onChange={e => setTitle(e.target.value)} maxLength={200} />
+          <p aria-live="polite" className="text-[#FFD700] text-xs mb-3">{notice}</p>
+          <input aria-label="Campaign name" className={inputCls} placeholder="Campaign name, e.g. “Summer single launch”" value={title} onChange={e => setTitle(e.target.value)} maxLength={200} />
 
-          <div data-lenis-prevent className="mt-4 min-h-[160px] max-h-[340px] overflow-y-auto space-y-2 pr-1">
+          <p className="text-xs text-white/60 mt-3">{dragOver ? 'Release to add to your campaign' : 'Your campaign workspace. Drag from the panel beside you or use Add.'}</p>
+          <div data-lenis-prevent className="mt-4 min-h-[180px] max-h-[300px] overflow-y-auto space-y-2 pr-1">
             {selected.length === 0 ? (
               <div className="h-[160px] rounded-2xl border border-dashed border-white/15 flex flex-col items-center justify-center text-center px-6">
                 <GripVertical size={18} className="text-white/25 mb-2" />
-                <p className="text-white/40 text-xs">Drag influencers and marketing efforts here, or tap <Plus size={10} className="inline" /> on a card.</p>
+                <p className="text-white/40 text-xs">Drop a creator or bundle here, or use the Add button on any card.</p>
               </div>
             ) : groupBySection(selected).map(g => (
               <div key={g.id} className="space-y-2">
@@ -387,7 +412,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
                     <p className="text-sm font-bold truncate">{s.name}</p>
                     {s.detail && <p className="text-white/40 text-[11px] truncate">{s.detail}</p>}
                   </div>
-                  <button onClick={() => remove(key)} className="text-white/30 hover:text-white" aria-label={`Remove ${s.name}`}><X size={14} /></button>
+                  <button onClick={() => remove(key)} className="min-w-11 min-h-11 flex items-center justify-center text-white/60 hover:text-white" aria-label={`Remove ${s.name}`}><X size={14} /></button>
                 </div>
               );
             })}
@@ -395,9 +420,14 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
             ))}
           </div>
 
-          <textarea className={`${inputCls} h-24 py-3 mt-4 resize-none`} placeholder="Goals, target audience, anything we should know" value={goals} onChange={e => setGoals(e.target.value)} maxLength={5000} />
-          <input className={`${inputCls} mt-3`} placeholder="Song / release link (optional)" value={releaseLink} onChange={e => setReleaseLink(e.target.value)} maxLength={500} />
+          <textarea aria-label="Campaign goals" className={`${inputCls} h-24 py-3 mt-4 resize-none`} placeholder="Goals, target audience, anything we should know" value={goals} onChange={e => setGoals(e.target.value)} maxLength={5000} />
+          <input aria-label="Song or release link" className={`${inputCls} mt-3`} placeholder="Song / release link (optional)" value={releaseLink} onChange={e => setReleaseLink(e.target.value)} maxLength={500} />
 
+          {bundleStartingTotal > 0 && <div className="mt-4 rounded-xl border border-white/10 p-3 text-xs text-white/65">
+            <p>Selected bundles start at <strong className="text-white">{formatUSD(bundleStartingTotal * 100)}</strong></p>
+            <p className="mt-1">Creator placements and unpriced bundles are quoted separately.</p>
+            {budget < bundleStartingTotal && <p className="text-[#FFD700] mt-2">Your budget is below these starting prices. Adjust your budget or selections before submitting.</p>}
+          </div>}
           <div className="flex items-center justify-between mt-5 pt-4 border-t border-white/10">
             <span className="text-white/50 text-xs">Invoice total</span>
             <span className="font-black text-xl">{formatUSD(budget * 100)}</span>
@@ -412,11 +442,12 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
         </div>
       </aside>
 
-      {selected.length > 0 && (
-        <a href="#your-campaign" className="lg:hidden fixed bottom-4 inset-x-5 z-20 h-12 px-5 rounded-full bg-[#FFD700] text-black text-sm font-black flex items-center justify-between shadow-2xl">
-          <span>{selected.length} in your campaign</span><span className="inline-flex items-center gap-1">Review <ArrowRight size={14} /></span>
-        </a>
-      )}
+      <div className="lg:hidden fixed bottom-4 inset-x-5 z-20 rounded-2xl bg-[#FFD700] text-black shadow-2xl">
+        {notice && <p aria-live="polite" className="text-xs px-4 pt-3 truncate">{notice}</p>}
+        <button onClick={() => { setMobilePanel(mobilePanel === 'catalog' ? 'campaign' : 'catalog'); document.getElementById('portal-workspace-switch')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="w-full h-12 px-5 text-sm font-black flex items-center justify-between">
+          <span>{selected.length} in your campaign</span><span className="inline-flex items-center gap-1">{mobilePanel === 'catalog' ? 'Review campaign' : 'Browse marketing'}<ArrowRight size={14} /></span>
+        </button>
+      </div>
 
       {customOpen && <CustomPlanModal client={client} onClose={() => setCustomOpen(false)} />}
     </div>
@@ -467,7 +498,7 @@ function CampaignCard({ c, highlight }: { c: PortalCampaign; highlight: boolean 
         <div>
           <h2 className="font-black text-2xl tracking-tight">{c.title}</h2>
           <p className="text-white/40 text-xs mt-1">
-            Submitted {fmtDate(c.createdAt)} · {formatUSD(c.budgetCents)} · {influencers} influencer{influencers === 1 ? '' : 's'} · {services} marketing effort{services === 1 ? '' : 's'}
+            Submitted {fmtDate(c.createdAt)} · {formatUSD(c.budgetCents)} · {influencers} influencer{influencers === 1 ? '' : 's'} · {services} marketing bundle{services === 1 ? '' : 's'}
           </p>
         </div>
         <StatusPill status={c.status} />

@@ -42,7 +42,7 @@ export const CATALOG_SECTIONS = [
   { id: 'instagram',  label: 'Instagram',          noun: 'pages',     blurb: 'Culture, music and meme pages for posts, stories and Reels.' },
   { id: 'twitter',    label: 'X / Twitter',        noun: 'accounts',  blurb: 'Music, news and fashion accounts that start the conversation.' },
   { id: 'blogs',      label: 'Blogs & press',      noun: 'blogs',     blurb: 'Rap blogs and publications for features and write-ups.' },
-  { id: 'spotify',    label: 'Spotify playlists',  noun: 'playlists', blurb: 'Independent curators and playlists to pitch your record to.' },
+  { id: 'spotify',    label: 'Spotify',  noun: 'playlists', blurb: 'Independent curators and playlists to pitch your record to.' },
   { id: 'youtube',    label: 'YouTube',            noun: 'channels',  blurb: 'Channels for premieres, reactions and features.' },
   { id: 'soundcloud', label: 'SoundCloud',         noun: 'accounts',  blurb: 'Reposts and placements with underground tastemakers.' },
   { id: 'strategy',   label: 'Ads & strategy',     noun: 'services',  blurb: 'Paid ads, content and planning run by our team.' },
@@ -67,24 +67,31 @@ export function groupBySection<T extends { section?: string }>(items: T[]): { id
 export const SCHEDULE_STATUSES = ['scheduled', 'posted', 'cancelled'] as const;
 export type ScheduleStatus = (typeof SCHEDULE_STATUSES)[number];
 
-/** Marketing efforts a client can drag into a campaign alongside influencers. */
+/** Marketing bundles a client can drag into a campaign alongside influencers. */
 export interface MarketingService {
   id: string;
   name: string;
   description: string;
   category: string;
   section: CatalogSection;
+  startingPrice?: number;
+  highlights?: string[];
 }
 
 export const MARKETING_SERVICES: MarketingService[] = [
-  { id: 'svc-tiktok-ugc',   name: 'TikTok UGC Sound Push',     category: 'Social', section: 'tiktok',     description: 'Seed your sound with a wave of UGC creators to kick off organic trends.' },
-  { id: 'svc-meme-pages',   name: 'Meme & Fan Page Network',   category: 'Social', section: 'instagram',     description: 'Coordinated posts across meme, culture and fan pages.' },
-  { id: 'svc-playlists',    name: 'Playlist Pitching',         category: 'Streaming', section: 'spotify',  description: 'Pitch to independent Spotify and Apple Music curators.' },
-  { id: 'svc-paid-ads',     name: 'Paid Social Ads',           category: 'Ads', section: 'strategy',        description: 'Meta and TikTok Spark Ads, managed and optimized by our team.' },
-  { id: 'svc-press',        name: 'Press & Blog Features',     category: 'Press', section: 'blogs',      description: 'Placements on music blogs and digital publications.' },
-  { id: 'svc-content',      name: 'Short-form Content Pack',   category: 'Creative', section: 'strategy',   description: 'Edits, visualizers and hooks made for Reels, Shorts and TikTok.' },
-  { id: 'svc-youtube',      name: 'YouTube Promotion',         category: 'Streaming', section: 'youtube',  description: 'Channel features, Shorts pushes and pre-roll.' },
-  { id: 'svc-rollout',      name: 'Rollout Strategy Session',  category: 'Strategy', section: 'strategy',   description: 'A release plan from the GrounduP team built around your goals.' },
+  { id: 'svc-tiktok-ugc', name: 'TikTok UGC Sound Push', category: 'Social', section: 'tiktok', startingPrice: 750,
+    description: 'Put your sound into original creator videos and introduce your release to new audiences.', highlights: ['5 influencers', '100K–500K estimated views · not guaranteed'] },
+  { id: 'svc-meme-pages', name: 'Meme & Fan Page Network', category: 'Social', section: 'instagram', description: 'Coordinated posts across meme, culture and fan pages.' },
+  { id: 'svc-playlists', name: 'Spotify Playlist Push', category: 'Streaming', section: 'spotify',
+    description: 'Reach relevant listeners through independent playlist pitching. Authentic listening and saves can help Spotify understand your audience and support long-term discovery and profile growth. Placements and algorithmic results are not guaranteed.', highlights: ['Audience-matched curator outreach', 'Long-term listener discovery'] },
+  { id: 'svc-paid-ads', name: 'Meta / Instagram / TikTok Ads', category: 'Ads', section: 'strategy', startingPrice: 500,
+    description: 'Direct targeted ads to streaming platforms to grow listening, or build your TikTok and Instagram following.', highlights: ['Streaming or follower growth campaigns', 'Campaign setup, targeting and optimization'] },
+  { id: 'svc-press', name: 'Twitter / Media Blog Release Push', category: 'Press', section: 'twitter', startingPrice: 600,
+    description: 'An “out now” release-day push across X / Twitter media and music blogs.', highlights: ['5–10 blogs covering your release', 'Release-day coverage plan'] },
+  { id: 'svc-content', name: 'Short-form Content Pack', category: 'Creative', section: 'strategy', description: 'Edits, visualizers and hooks made for Reels, Shorts and TikTok.' },
+  { id: 'svc-youtube', name: 'YouTube Reactors', category: 'Streaming', section: 'youtube', startingPrice: 700,
+    description: 'Creators react to your song and music video live on YouTube, with reactions uploaded for audiences to discover afterward.', highlights: ['10–20 YouTube reactions', 'Song + music video coverage'] },
+  { id: 'svc-rollout', name: 'Rollout Strategy Session', category: 'Strategy', section: 'strategy', description: 'A release plan from the GrounduP team built around your goals.' },
 ];
 
 export function formatUSD(cents: number): string {

@@ -14,6 +14,7 @@ export interface Influencer {
   location: string;
   avgViews?: number;
   engagementRate: number;
+  profileUrl?: string;
   email?: string;
   instagram?: string;
 }
