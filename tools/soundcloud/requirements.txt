@@ -1,0 +1,2 @@
+Scrapy @ git+https://github.com/scrapy/scrapy.git@5a327c210739f002b1ab422f1d1a4b332df826a3
+scrapling @ git+https://github.com/D4Vinci/Scrapling.git@b6d1bb2bf6b545038210027e6ddc4731cf1d7e40

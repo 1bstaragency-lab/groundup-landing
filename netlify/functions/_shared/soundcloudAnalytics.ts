@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '../../../db/index.js'
 import { portalSettings } from '../../../db/schema.js'
 import { SOUNDCLOUD_HOST_REFERENCES } from './soundcloudHosts'
+import { soundcloudSnapshot } from './soundcloudSnapshot'
 
 export interface HostAnalytics {
   profileUrl: string
@@ -15,7 +16,13 @@ export interface HostAnalytics {
 const KEY = 'soundcloud_host_analytics_v1'
 export async function readHostAnalytics(): Promise<HostAnalytics[]> {
   const [row] = await db.select().from(portalSettings).where(eq(portalSettings.key, KEY))
-  return row ? JSON.parse(row.value) as HostAnalytics[] : []
+  const saved = row ? JSON.parse(row.value) as HostAnalytics[] : []
+  const merged = new Map(saved.map(r => [r.profileUrl, r]))
+  for (const fresh of soundcloudSnapshot) {
+    const previous = merged.get(fresh.profileUrl)
+    if (!previous || Date.parse(fresh.checkedAt) > Date.parse(previous.checkedAt)) merged.set(fresh.profileUrl, fresh)
+  }
+  return [...merged.values()]
 }
 export async function saveHostAnalytics(rows: HostAnalytics[]) {
   await db.insert(portalSettings).values({ key: KEY, value: JSON.stringify(rows) })

@@ -29,3 +29,7 @@ dist-ssr
 # Browser test artifacts
 playwright-report/
 test-results/
+
+# Local Python crawler environment and results
+/work/
+__pycache__/
