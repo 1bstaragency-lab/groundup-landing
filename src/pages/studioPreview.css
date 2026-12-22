@@ -88,3 +88,35 @@
 @media (max-width: 740px) {
   .studio-preview .studio-nav button { justify-content: center; width: auto; }
 }
+.studio-record-wrap { position: relative; width: 100%; }
+.studio-record-wrap .studio-record { display: block; }
+.studio-record-ring { position: absolute; left: 27%; top: 27%; width: 46%; aspect-ratio: 1; pointer-events: none; }
+.studio-record-ring-inner { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) scale(var(--ring-scale,1)); transform-origin: center; width: 144px; height: 144px; }
+.studio-active-indicator { position: absolute; inset: 0; border-radius: 9px; background: #e5ba2718; border: 1px solid #e5ba2755; pointer-events: none; }
+.studio-nav button > :not(.studio-active-indicator) { position: relative; z-index: 1; }
+.studio-nav button[data-state=active] { color: #f3ce4e; }
+.studio-filters { display: flex; gap: 8px; overflow-x: auto; padding: 3px 2px 14px; scrollbar-width: thin; }
+.studio-filters button { white-space: nowrap; min-height: 44px; padding: 0 13px; color: #c5c6b8; border: 1px solid #45463b; border-radius: 8px; font-size: 12px; font-weight: 700; }
+.studio-filters button[aria-pressed=true] { background: #e5ba27; color: #17150c; border-color: #e5ba27; }
+.studio-bundle .channel-artwork { margin-top: 12px; }
+.studio-preview button:focus-visible { outline: 2px solid #ffdf6c; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .studio-preview *, .studio-preview *::before, .studio-preview *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+.studio-top-actions { display: flex; align-items: center; gap: 10px; }
+.studio-motion-toggle { border: 1px solid #55564a; border-radius: 7px; min-height: 40px; padding: 0 10px; color: #e2e1d5; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.studio-motion-toggle[aria-pressed=true] { border-color: #e5ba27; color: #e5ba27; }
+.studio-preview[data-motion=off] .record-reflection { animation: none; }
+.studio-preview[data-motion=off] .studio-bundle { background: #191a16; }
+.studio-preview[data-motion=off] * { transition-duration: .01ms !important; }
+@media (prefers-contrast: more) {
+  .studio-preview { --studio-muted: #deded0; --studio-line: #77786a; }
+  .studio-preview button:focus-visible { outline: 3px solid #fff; }
+}
+@media (max-width: 740px) {
+  .studio-top { height: auto; min-height: 46px; flex-wrap: wrap; padding: 4px 14px; }
+  .studio-top-actions { gap: 5px; }
+  .studio-top .studio-preview-tag { display: none; }
+  .studio-motion-toggle { min-height: 36px; }
+  .studio-filters { margin-right: -14px; padding-right: 14px; }
+}

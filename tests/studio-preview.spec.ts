@@ -41,3 +41,26 @@ test('sound picker decodes local audio and adjusts the excerpt', async ({ page }
   await page.getByRole('tab', { name: /Review/ }).click()
   await expect(page.getByText(/Sound · demo.wav · 1.0–3.0s/)).toBeVisible()
 })
+
+test('channel filters and motion preference remain accessible', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('gup_splash_shown', '1'))
+  await page.goto('/studio-preview')
+  await page.getByRole('button', { name: 'TikTok', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'TikTok UGC Sound Push' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Spotify Playlist Push' })).toHaveCount(0)
+  const motion = page.getByRole('button', { name: 'Reduce Studio motion' })
+  await motion.click()
+  await expect(motion).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(motion).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click()
+  await expect(page.getByText('1 selected')).toBeVisible()
+})
+
+test('system reduced motion is respected', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => sessionStorage.setItem('gup_splash_shown', '1'))
+  await page.goto('/studio-preview')
+  await expect(page.getByRole('button', { name: 'Reduce Studio motion' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Add', exact: true }).first()).toBeVisible()
+})

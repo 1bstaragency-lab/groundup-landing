@@ -4,6 +4,7 @@
  * marketing bundles that belong to it, and every account in our roster.
  * Cards can be dragged into the campaign or added with the + button.
  */
+import { ChannelArtwork } from '../studio/ChannelArtwork';
 import { tiltCampaignCard, resetCampaignCard } from './campaignTilt';
 import { useMemo, useState, type DragEvent, type ReactNode, type CSSProperties } from 'react';
 import { Check, ExternalLink, GripVertical, Loader2, Megaphone, Plus, Search } from 'lucide-react';
@@ -169,7 +170,8 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd }
               const added = selectedKeys.has(`service:${s.id}`);
               return (
                 <article key={s.id} onPointerMove={tiltCampaignCard} onPointerLeave={resetCampaignCard} draggable={!added} onDragStart={e => dragStart(e, { kind: 'service', id: s.id })} style={themeStyle(s.section)} className={cardCls(added)}>
-                  <div className="flex items-start gap-3">
+                  <ChannelArtwork channel={s.section} />
+                  <div className="flex items-start gap-3 mt-3">
                     <Megaphone size={15} className="text-[var(--channel)] mt-0.5 shrink-0" />
                     <div className="flex-1 min-w-0"><h5 className="font-bold text-sm">{s.name}</h5><p className="text-white/60 text-xs mt-1.5 leading-relaxed">{s.description}</p>
                       <p className="text-[var(--channel)] text-sm font-black mt-3">{s.startingPrice ? `From ${formatUSD(s.startingPrice * 100)}` : 'Request pricing'}</p>
