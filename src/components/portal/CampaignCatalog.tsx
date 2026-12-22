@@ -5,6 +5,7 @@
  * Cards can be dragged into the campaign or added with the + button.
  */
 import { ChannelArtwork } from '../studio/ChannelArtwork';
+import { ChannelShelf } from '../studio/ChannelShelf';
 import { tiltCampaignCard, resetCampaignCard } from './campaignTilt';
 import { useMemo, useState, type DragEvent, type ReactNode, type CSSProperties } from 'react';
 import { Check, ExternalLink, GripVertical, Loader2, Megaphone, Plus, Search } from 'lucide-react';
@@ -127,23 +128,12 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd }
   if (error) return <Shell><div role="alert" className="rounded-2xl border border-[#FFD700]/25 p-5 space-y-3"><p className="text-white/80 text-sm">{error}</p><button onClick={onRetry} className="h-11 px-6 rounded-full bg-[#FFD700] text-black text-xs font-black">Retry catalog</button><a href="/portal" className="text-xs text-white/60 ml-4 underline">Sign in again</a></div></Shell>;
   if (!catalog) return <Shell><div role="status" className="flex justify-center items-center gap-3 py-16 text-white/50 text-sm"><Loader2 className="animate-spin" size={18} />Loading the catalog…</div></Shell>;
 
-  const count = (id: CatalogSection) => catalog.influencers.filter(i => i.section === id).length + catalog.services.filter(s => s.section === id).length;
-  const tabs: { id: CatalogSection | 'all'; label: string; n: number }[] = [
-    ...CATALOG_SECTIONS.map(s => ({ id: s.id, label: s.label, n: count(s.id) })),
-    { id: 'all', label: 'Everything', n: catalog.influencers.length + catalog.services.length },
-  ];
-
   return (
     <Shell>
       <div style={themeStyle(section)}>
-      <div className="campaign-channel-tabs flex gap-2 mb-6 md:mb-8 md:flex-wrap" role="group" aria-label="Catalog sections">
-        {tabs.map(t => (
-          <button key={t.id} onClick={() => pick(t.id)} aria-pressed={section === t.id}
-            style={{ borderColor: THEMES[t.id].accent, color: section === t.id ? THEMES[t.id].ink : THEMES[t.id].accent, background: section === t.id ? THEMES[t.id].background : '#111111' }}
-            className="min-h-11 shrink-0 px-3.5 rounded-full text-xs font-bold border transition-colors focus-visible:outline-2 focus-visible:outline-offset-4">
-            <span aria-hidden="true">{THEMES[t.id].icon} </span>{t.label} <span className="opacity-60">{t.n}</span>
-          </button>
-        ))}
+      <div className="campaign-editorial">
+        <ChannelShelf value={section} onChange={pick}/>
+        <div className="campaign-editorial-title"><span>GROUNDUP / RELEASE WORKSPACE</span><h2>Campaign builder.</h2></div>
       </div>
 
       <h3 className="font-black text-xl tracking-tight text-[var(--channel)]">{meta?.label ?? 'Everything'}</h3>

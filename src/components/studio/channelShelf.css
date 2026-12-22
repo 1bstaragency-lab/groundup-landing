@@ -1,0 +1,9 @@
+.channel-shelf { display: flex; gap: 7px; overflow-x: auto; padding: 4px 3px 10px; scrollbar-width: thin; }
+.channel-shelf button { flex: 1 0 78px; min-width: 0; border: 2px solid transparent; border-radius: 12px; padding: 3px; background: #24241f; color: #f5f1e6; display: flex; flex-direction: column; align-items: stretch; gap: 5px; transition: transform 160ms ease, border-color 160ms ease; }
+.channel-shelf button .channel-artwork { width: 100%; height: 52px; border-radius: 7px; margin: 0; }
+.channel-shelf button > span:last-child { font-size: 10px; font-weight: 800; text-align: center; padding: 0 2px 4px; }
+.channel-shelf button[aria-pressed=true] { border-color: #e5ba27; background: #39321b; }
+.channel-shelf button:focus-visible { outline: 2px solid #e5ba27; outline-offset: 2px; }
+.channel-shelf button:active { transform: scale(.96); }
+.channel-shelf-star { height: 52px; display: grid; place-items: center; border-radius: 7px; background: #e5ba27; color: #19170e; font-size: 28px; }
+@media (prefers-reduced-motion: reduce) { .channel-shelf button { transition: none; } }

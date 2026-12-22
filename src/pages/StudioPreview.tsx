@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, MotionConfig, useReducedMotion } from 'motion/react'
 import CircularText from '../components/studio/CircularText'
 import { ChannelArtwork } from '../components/studio/ChannelArtwork'
+import { ChannelShelf } from '../components/studio/ChannelShelf'
 import { ArrowRight, AudioLines, Check, Layers3, ListOrdered, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/studio/ui/tabs'
 import { Button } from '../components/ui/button'
 import SpotlightCard from '../components/studio/SpotlightCard'
 import { SoundTrim, type SoundClip } from '../components/studio/SoundTrim'
-import { CATALOG_SECTIONS, MARKETING_SERVICES, formatUSD, type CatalogSection } from '../lib/portalShared'
+import { MARKETING_SERVICES, formatUSD, type CatalogSection } from '../lib/portalShared'
 import './studioPreview.css'
 
 type View = 'compose' | 'sequence' | 'review'
@@ -103,10 +104,8 @@ export default function StudioPreview() {
           </section>
           <TabsContent value="compose"><section>
             <div className="studio-section-head"><div><p className="studio-kicker">01 / Library</p><h2>Choose your channels</h2></div><AudioLines size={22}/></div>
-            <div className="studio-filters" role="group" aria-label="Filter marketing channels">
-              <button aria-pressed={channel === 'all'} onClick={() => setChannel('all')}>All channels</button>
-              {CATALOG_SECTIONS.map(c => <button key={c.id} aria-pressed={channel === c.id} onClick={() => setChannel(c.id)}>{c.label.replace(/ influencers$/i, '')}</button>)}
-            </div>
+            <ChannelShelf value={channel} onChange={setChannel}/>
+
             <div className="studio-library">{MARKETING_SERVICES.filter(s => channel === 'all' || s.section === channel).map((s, index) => {
               const active = selected.includes(s.id)
               const content = <>

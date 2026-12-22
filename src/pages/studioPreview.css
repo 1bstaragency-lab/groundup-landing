@@ -120,3 +120,9 @@
   .studio-motion-toggle { min-height: 36px; }
   .studio-filters { margin-right: -14px; padding-right: 14px; }
 }
+/* Rounded controls inspired by compact music interfaces. */
+.studio-preview .studio-add, .studio-preview .studio-dock button,
+.studio-preview .studio-motion-toggle, .studio-preview .studio-sequence button,
+.studio-preview .studio-link { border-radius: 999px !important; min-height: 44px; }
+.studio-preview .channel-shelf { margin-bottom: 12px; }
+@media (prefers-reduced-motion: reduce) { .studio-preview .channel-shelf button { transition: none; } }

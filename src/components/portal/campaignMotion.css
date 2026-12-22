@@ -130,3 +130,10 @@
   }
   .campaign-builder [data-lenis-prevent] { overscroll-behavior-y: auto; }
 }
+
+.campaign-editorial { background: #f5f3ec; color: #141410; border-radius: 18px; padding: 12px clamp(12px, 2.5vw, 24px) 20px; margin-bottom: 24px; overflow: hidden; }
+.campaign-editorial .channel-shelf button { background: #22221f; }
+.campaign-editorial-title { padding-top: 12px; }
+.campaign-editorial-title span { font-size: 9px; font-weight: 800; letter-spacing: .16em; }
+.campaign-editorial-title h2 { font-size: clamp(32px, 5.2vw, 76px); font-weight: 900; letter-spacing: -.075em; line-height: 1.02; margin: 3px 0 0; }
+.campaign-card button { border-radius: 999px; }
