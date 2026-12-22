@@ -4,6 +4,8 @@
 import { INFLUENCERS } from '../../../src/data/influencers'
 import { MARKETING_SERVICES, sectionForCreator } from '../../../src/lib/portalShared'
 import type { CatalogInfluencer } from '../../../src/lib/portalApi'
+import { SOUNDCLOUD_HOST_REFERENCES } from './soundcloudHosts'
+import { readHostAnalytics } from './soundcloudAnalytics'
 
 /** Only publish web links, never contact addresses. Spotify handles in the
  * legacy roster are curator aliases, not playlist IDs: don't invent URLs. */
@@ -47,5 +49,33 @@ export const SERVICE_BY_ID = new Map(MARKETING_SERVICES.map(s => [s.id, s]))
 export async function loadPortalCatalog() {
   const { readDiscovery, approvedCreators } = await import('./creatorDiscovery')
   const discovered = approvedCreators(await readDiscovery())
-  return { influencers: [...PORTAL_INFLUENCERS, ...discovered], services: MARKETING_SERVICES }
+  const analytics = await readHostAnalytics()
+  const byUrl = new Map(analytics.map(row => [row.profileUrl, row]))
+  const soundcloud = SOUNDCLOUD_HOST_REFERENCES
+    .filter(url => url.startsWith('https://soundcloud.com/'))
+    .map((url): CatalogInfluencer => {
+      const handle = new URL(url).pathname.slice(1)
+      const existing = PORTAL_INFLUENCERS.find(i => i.platform === 'SoundCloud' && i.handle.replace(/^@/, '').toLowerCase() === handle.toLowerCase())
+      const row = byUrl.get(url)
+      return {
+        id: existing?.id ?? `sc-host-${handle}`,
+        name: existing?.name ?? handle,
+        handle: `@${handle}`,
+        profileUrl: url,
+        profileLinkLabel: 'View on SoundCloud',
+        platform: 'SoundCloud', section: 'soundcloud',
+        followers: row?.followers ?? 0,
+        metricsVerified: row?.status === 'verified',
+        tier: null, category: null, niche: 'Underground / cloud rap',
+        location: '—', avgViews: null, engagementRate: 0,
+        ...(row ? { soundcloudAnalytics: {
+          followers: row.followers, following: row.following,
+          checkedAt: row.checkedAt, sourceUrl: row.sourceUrl, status: row.status,
+        } } : {}),
+      }
+    })
+  return {
+    influencers: [...PORTAL_INFLUENCERS.filter(i => i.platform !== 'SoundCloud'), ...soundcloud, ...discovered],
+    services: MARKETING_SERVICES,
+  }
 }

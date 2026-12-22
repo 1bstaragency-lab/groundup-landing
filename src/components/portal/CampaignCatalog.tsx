@@ -43,13 +43,14 @@ const SIZES = [
 ];
 
 function SectionAnalytics({ accounts, noun }: { accounts: CatalogInfluencer[]; noun: string }) {
+  const measured = accounts.filter(a => a.platform !== 'SoundCloud' || a.soundcloudAnalytics?.followers != null);
   const views = median(accounts.flatMap(a => a.avgViews ? [a.avgViews] : []));
-  const engagement = median(accounts.filter(a => a.metricsVerified !== false).map(a => a.engagementRate));
-  const top = [...accounts].sort((a, b) => b.followers - a.followers).slice(0, 5);
-  const sizes = SIZES.map((s, i) => ({ label: s.label, value: accounts.filter(a => a.followers >= s.min && (i === 0 || a.followers < SIZES[i - 1].min)).length }));
+  const engagement = median(accounts.filter(a => a.platform !== 'SoundCloud' && a.metricsVerified !== false).map(a => a.engagementRate));
+  const top = [...measured].sort((a, b) => b.followers - a.followers).slice(0, 5);
+  const sizes = SIZES.map((s, i) => ({ label: s.label, value: measured.filter(a => a.followers >= s.min && (i === 0 || a.followers < SIZES[i - 1].min)).length }));
   const stats = [
     { label: noun, value: String(accounts.length) },
-    { label: 'Combined followers', value: fmtCompact(accounts.reduce((sum, a) => sum + a.followers, 0)) },
+    { label: 'Combined followers', value: measured.length ? fmtCompact(measured.reduce((sum, a) => sum + a.followers, 0)) : '—' },
     { label: 'Typical engagement', value: engagement === null ? '—' : `${engagement.toFixed(1)}%` },
     ...(views === null ? [] : [{ label: 'Typical views', value: fmtCompact(Math.round(views)) }]),
   ];
@@ -195,10 +196,18 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd }
                   {i.platform === 'Spotify' && i.profileLinkLabel?.includes('Instagram') && <p className="text-white/45 text-[11px]">Curator profile · playlist link pending verification</p>}
                   <p className="text-white/60 text-xs mt-3 truncate" title={i.niche}>{[section === 'all' ? SECTION_LABEL[i.section] : null, i.niche, i.location !== '—' ? i.location : null].filter(Boolean).join(' · ')}</p>
                   <div className="flex gap-5 mt-3 pt-3 border-t border-white/5">
-                    <Stat label="Followers" value={fmtCompact(i.followers)} />
+                    <Stat label="Followers" value={i.platform === 'SoundCloud' && i.soundcloudAnalytics?.followers == null ? 'Unknown' : fmtCompact(i.followers)} />
+                    {i.platform === 'SoundCloud' && <Stat label="Following" value={i.soundcloudAnalytics?.following?.toLocaleString() ?? 'Unknown'} />}
                     {i.avgViews ? <Stat label="Avg views" value={fmtCompact(i.avgViews)} /> : null}
                     {i.metricsVerified !== false && <Stat label="Engagement" value={`${i.engagementRate}%`} />}
                   </div>
+                  {i.platform === 'SoundCloud' && i.soundcloudAnalytics && (
+                    <p className="text-white/45 text-[11px] mt-2">
+                      <a href={i.soundcloudAnalytics.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">Public source</a>
+                      {' · '}{new Date(i.soundcloudAnalytics.checkedAt).toLocaleDateString()}
+                      {i.soundcloudAnalytics.status === 'pending' ? ' · Review pending' : ' · Reviewed'}
+                    </p>
+                  )}
                 </article>
               );
             })}

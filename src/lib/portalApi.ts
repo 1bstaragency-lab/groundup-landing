@@ -9,6 +9,13 @@ export interface CatalogInfluencer {
   profileUrl?: string | null;
   profileLinkLabel?: string;
   metricsVerified?: boolean;
+  soundcloudAnalytics?: {
+    followers: number | null;
+    following: number | null;
+    checkedAt: string;
+    sourceUrl: string;
+    status: 'pending' | 'verified';
+  };
   platform: string;
   section: CatalogSection;
   followers: number;
