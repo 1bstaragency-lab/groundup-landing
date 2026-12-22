@@ -141,16 +141,12 @@ function App() {
           <Route
             path="/signup"
             element={
-              WAITLIST_MODE ? (
-                <Navigate to="/waitlist" replace />
-              ) : (
-                <RedirectIfAuthed>
-                  <SignUpPage
-                    onComplete={() => window.location.replace('/dashboard')}
-                    onSwitchToLogin={() => window.location.replace('/login')}
-                  />
-                </RedirectIfAuthed>
-              )
+              <RedirectIfAuthed>
+                <SignUpPage
+                  onComplete={() => window.location.replace('/dashboard')}
+                  onSwitchToLogin={() => window.location.replace('/login')}
+                />
+              </RedirectIfAuthed>
             }
           />
           <Route
