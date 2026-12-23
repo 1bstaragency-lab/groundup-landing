@@ -45,7 +45,7 @@ const SIZES = [
 ];
 
 function SectionAnalytics({ accounts, noun }: { accounts: CatalogInfluencer[]; noun: string }) {
-  const measured = accounts.filter(a => a.platform !== 'SoundCloud' || a.soundcloudAnalytics?.followers != null);
+  const measured = accounts.filter(a => a.platform === 'SoundCloud' ? a.soundcloudAnalytics?.followers != null : a.metricsVerified !== false || !!a.researchSource);
   const views = median(accounts.flatMap(a => a.avgViews ? [a.avgViews] : []));
   const engagement = median(accounts.filter(a => a.platform !== 'SoundCloud' && a.metricsVerified !== false).map(a => a.engagementRate));
   const top = [...measured].sort((a, b) => b.followers - a.followers).slice(0, 5);
@@ -69,7 +69,7 @@ function SectionAnalytics({ accounts, noun }: { accounts: CatalogInfluencer[]; n
         </div>
       </details>
       <div className="hidden md:grid md:grid-cols-2 gap-x-10 gap-y-6">
-        <Bars title="Largest audiences" rows={top.map(a => ({ key: a.id, label: a.name, value: a.followers, text: fmtCompact(a.followers), hint: `${a.name}: ${a.followers.toLocaleString()} followers, ${a.engagementRate}% engagement` }))} />
+        <Bars title="Largest audiences" rows={top.map(a => ({ key: a.id, label: a.name, value: a.followers, text: fmtCompact(a.followers), hint: `${a.name}: ${a.followers.toLocaleString()} followers,  ${a.metricsVerified === false ? 'engagement unavailable' : a.engagementRate + '% engagement'}` }))} />
         <Bars title="Audience size mix" rows={sizes.map(s => ({ key: s.label, label: s.label, value: s.value, text: String(s.value), hint: `${s.value} of ${accounts.length} ${noun} have ${s.label} followers` }))} />
       </div>
     </div>
@@ -155,7 +155,7 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
         {CATALOG_SECTIONS.map(platform => {
           const creators = catalog.influencers.filter(i => i.section === platform.id);
           const bundles = catalog.services.filter(s => s.section === platform.id);
-          const measured = creators.filter(i => i.metricsVerified !== false && i.followers > 0 &&
+          const measured = creators.filter(i => (i.metricsVerified !== false || !!i.researchSource) && i.followers > 0 &&
             (i.platform !== 'SoundCloud' || i.soundcloudAnalytics?.followers != null));
           const reach = measured.reduce((sum, i) => sum + (i.platform === 'SoundCloud' ? i.soundcloudAnalytics?.followers ?? 0 : i.followers), 0);
           return <button key={platform.id} type="button" onClick={() => { setOpenBundleSection(null); onSectionChange(platform.id); }}
@@ -245,11 +245,17 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
                   {i.platform === 'Spotify' && i.profileLinkLabel?.includes('Instagram') && <p className="text-white/45 text-[11px]">Curator profile · playlist link pending verification</p>}
                   <p className="text-white/60 text-xs mt-3 truncate" title={i.niche}>{[section === 'all' ? SECTION_LABEL[i.section] : null, i.niche, i.location !== '—' ? i.location : null].filter(Boolean).join(' · ')}</p>
                   <div className="flex gap-5 mt-3 pt-3 border-t border-white/5">
-                    <Stat label="Followers" value={i.platform === 'SoundCloud' && i.soundcloudAnalytics?.followers == null ? 'Unknown' : fmtCompact(i.followers)} />
+                    <Stat label="Followers" value={(i.platform === 'SoundCloud' && i.soundcloudAnalytics?.followers == null) || (i.metricsVerified === false && !i.researchSource && i.platform !== 'SoundCloud') ? 'Unknown' : fmtCompact(i.followers)} />
                     {i.platform === 'SoundCloud' && <Stat label="Following" value={i.soundcloudAnalytics?.following?.toLocaleString() ?? 'Unknown'} />}
                     {i.avgViews ? <Stat label="Avg views" value={fmtCompact(i.avgViews)} /> : null}
                     {i.metricsVerified !== false && <Stat label="Engagement" value={`${i.engagementRate}%`} />}
                   </div>
+                  {i.researchSource && (
+                    <p className="text-white/45 text-[11px] mt-2">
+                      <a href={i.researchSource.url} target="_blank" rel="noopener noreferrer" className="underline">{i.researchSource.name}</a>
+                      {' · '}{new Date(i.researchSource.checkedOn).toLocaleDateString()}
+                    </p>
+                  )}
                   {i.platform === 'SoundCloud' && i.soundcloudAnalytics && (
                     <p className="text-white/45 text-[11px] mt-2">
                       <a href={i.soundcloudAnalytics.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">Public source</a>

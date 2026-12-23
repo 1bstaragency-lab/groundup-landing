@@ -21,24 +21,46 @@ function publicLink(i: (typeof INFLUENCERS)[number]) {
 
 // The legacy TikTok roster contains unsupported names and metrics. Keep only
 // profiles with public evidence until additional creators are reviewed.
-const verifiedTikTok: Record<string, number> = {
-  t36: 1_900_000, t37: 1_600_000, t38: 1_300_000, t6: 23_100,
+const verifiedTikTok: Record<string, { followers: number; url: string; checkedAt: string }> = {
+  "t36": {
+    "followers": 1900000,
+    "url": "https://www.tiktok.com/@jaygonalwaysputakonit",
+    "checkedAt": "2026-12-23T03:38:51.871645+00:00"
+  },
+  "t37": {
+    "followers": 1600000,
+    "url": "https://www.tiktok.com/@jaaliyahtv",
+    "checkedAt": "2026-12-23T03:38:51.872053+00:00"
+  },
+  "t38": {
+    "followers": 1400000,
+    "url": "https://www.tiktok.com/@nefertiti061",
+    "checkedAt": "2026-12-23T03:38:51.872162+00:00"
+  },
+  "t39": {
+    "followers": 1200000,
+    "url": "https://www.tiktok.com/@vinoschh",
+    "checkedAt": "2026-12-23T03:38:51.872211+00:00"
+  }
 }
-export const PORTAL_INFLUENCERS: CatalogInfluencer[] = INFLUENCERS.filter(i => i.platform !== 'TikTok' || i.id in verifiedTikTok).map(i => ({
+// Public profile counts were checked directly. Views and engagement require
+// a separate post-level review. Other legacy records remain unpublished.
+export const PORTAL_INFLUENCERS: CatalogInfluencer[] = INFLUENCERS.filter(i => i.id in verifiedTikTok).map(i => ({
   id: i.id,
-  name: i.id === 't6' ? 'Home of Black Music History' : i.name,
+  name: i.name,
   handle: i.handle,
   ...publicLink(i),
   platform: i.platform,
   section: sectionForCreator(i.platform, i.category),
-  followers: verifiedTikTok[i.id] ?? i.followers,
-  metricsVerified: i.platform === 'TikTok' ? false : undefined,
+  followers: verifiedTikTok[i.id].followers,
+  metricsVerified: false,
+  researchSource: { name: 'Public TikTok profile', url: verifiedTikTok[i.id].url, checkedOn: verifiedTikTok[i.id].checkedAt },
   tier: i.tier ?? null,
   category: i.category ?? null,
   niche: i.niche,
   location: i.location,
-  avgViews: i.platform === 'TikTok' ? null : i.avgViews ?? null,
-  engagementRate: i.platform === 'TikTok' ? 0 : i.engagementRate,
+  avgViews: null,
+  engagementRate: 0,
 }))
 
 export const PORTAL_CATALOG = { influencers: PORTAL_INFLUENCERS, services: MARKETING_SERVICES }

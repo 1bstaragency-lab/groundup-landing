@@ -8,17 +8,17 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Sun, Moon } from 'lucide-react'
 
 export type DashboardTheme = 'light' | 'dark'
-const STORAGE_KEY = 'gup_dashboard_theme'
+const STORAGE_KEY = 'gup_dashboard_theme_v2'
 
 const ThemeContext = createContext<{
   theme: DashboardTheme
   toggleTheme: () => void
-}>({ theme: 'light', toggleTheme: () => {} })
+}>({ theme: 'dark', toggleTheme: () => {} })
 
 export function DashboardThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<DashboardTheme>(() => {
     const saved = localStorage.getItem(STORAGE_KEY)
-    return saved === 'dark' ? 'dark' : 'light'
+    return saved === 'light' ? 'light' : 'dark'
   })
 
   useEffect(() => {

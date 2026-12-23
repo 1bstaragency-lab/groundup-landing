@@ -19,7 +19,7 @@ import { UpTasksFeed } from './UpTasksFeed'
 import { ReferralWidget } from './ReferralWidget'
 import { CompletionWidget } from './CompletionWidget'
 import { GOLD, GOLDD } from '../../lib/brand-tokens'
-import { INK, DIM, FAINT, CARD } from '../../lib/dashboard-theme'
+import { INK, DIM, FAINT, CARD, useDashboardTheme } from '../../lib/dashboard-theme'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -738,6 +738,7 @@ const TABS: { id: DashTab; icon: React.ReactNode; label: string; highlight?: boo
 
 export function HomeDashboard() {
   const { user, profile } = useAuth()
+  const { theme } = useDashboardTheme()
   const [activeTab, setActiveTab] = useState<DashTab>('Overview')
 
   const { available: points, totalEarned, earn: earnPoints, spend: spendPoints } = usePoints()
@@ -804,7 +805,7 @@ export function HomeDashboard() {
       {/* Header */}
       <div className="flex items-center justify-between px-6 pt-6 pb-4" style={{ borderBottom: `1px solid ${FAINT}` }}>
         <div className="flex items-center gap-3">
-          <img src="/gu-logo.png" alt="uP" className="h-8 w-auto" style={{ filter: 'invert(1) brightness(0.2)' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+          <img src="/gu-logo.png" alt="uP" className="h-8 w-auto" style={{ filter: theme === 'light' ? 'invert(1) brightness(0.2)' : 'none' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
           <div>
             <h3 className="font-black text-base tracking-tighter uppercase leading-none" style={{ color: INK }}>
               {displayName.toUpperCase()}
