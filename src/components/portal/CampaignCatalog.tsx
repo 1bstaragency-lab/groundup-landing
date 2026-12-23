@@ -151,7 +151,26 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
 
       <h3 className="font-black text-xl tracking-tight text-[var(--channel)]">{meta?.label ?? 'Everything'}</h3>
       <p className="text-white/55 text-sm mt-1 mb-6">{meta?.blurb ?? 'The full roster and every marketing bundle in one list.'}</p>
-      {services.length > 0 && (
+      {section === 'all' && !needle && <div className="space-y-2 mb-6" aria-label="Platform sections">
+        {CATALOG_SECTIONS.map(platform => {
+          const creators = catalog.influencers.filter(i => i.section === platform.id);
+          const bundles = catalog.services.filter(s => s.section === platform.id);
+          const measured = creators.filter(i => i.metricsVerified !== false && i.followers > 0 &&
+            (i.platform !== 'SoundCloud' || i.soundcloudAnalytics?.followers != null));
+          const reach = measured.reduce((sum, i) => sum + (i.platform === 'SoundCloud' ? i.soundcloudAnalytics?.followers ?? 0 : i.followers), 0);
+          return <button key={platform.id} type="button" onClick={() => { setOpenBundleSection(null); onSectionChange(platform.id); }}
+            style={themeStyle(platform.id)} className="w-full rounded-xl border border-white/10 p-3 text-left hover:border-[var(--channel)]">
+            <span className="flex items-center gap-2 font-bold text-sm">
+              <span aria-hidden className="text-[var(--channel)]">{THEMES[platform.id].icon}</span>
+              <span className="flex-1">{platform.label}</span><ChevronDown size={16} className="-rotate-90 text-white/50"/>
+            </span>
+            <span className="block text-xs text-white/60 mt-1.5">
+              {creators.length} accounts · {measured.length ? fmtCompact(reach) + ' combined followers' : 'Reach unavailable'} · {bundles.length} bundles
+            </span>
+          </button>;
+        })}
+      </div>}
+      {section !== 'all' && services.length > 0 && (
         <div className="mb-8">
           <h4 className="text-white/60 text-xs font-bold mb-3">Marketing bundles</h4>
           <div className="space-y-2">
@@ -192,7 +211,7 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
         </div>
       )}
 
-      {accounts.length > 0 && <SectionAnalytics accounts={accounts} noun={meta?.noun ?? 'accounts'} />}
+      {section !== 'all' && accounts.length > 0 && <SectionAnalytics accounts={accounts} noun={meta?.noun ?? 'accounts'} />}
 
       <div className="flex flex-wrap gap-3 mb-6">
         <div className="relative flex-1 min-w-[12rem]">
@@ -206,7 +225,7 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
         )}
       </div>
 
-      {shown.length > 0 && (
+      {(section !== 'all' || !!needle) && shown.length > 0 && (
         <>
           <div className="flex items-baseline justify-between gap-3 mb-3">
             <h4 className="text-white/60 text-xs font-bold first-letter:uppercase">{meta?.noun ?? 'accounts'}</h4>
