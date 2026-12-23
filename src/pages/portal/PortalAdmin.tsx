@@ -417,7 +417,7 @@ function Requests({ requests, reload }: { requests: CustomRequest[]; reload: () 
   );
 }
 
-interface DiscoveryRow { agency?: string | null; agencySourceUrl?: string | null; artist?: string; soundUrl?: string; postUrl?: string; postViews?: number | null; handle: string; name: string; sourceUrl: string; bioExcerpt: string; businessEmail: string; foundAt: string; followers: number | null; status: string }
+interface DiscoveryRow { agency?: string | null; agencySourceUrl?: string | null; artist?: string; soundUrl?: string; soundVideoCount?: number; postUrl?: string; postViews?: number | null; handle: string; name: string; sourceUrl: string; bioExcerpt: string; businessEmail: string; foundAt: string; followers: number | null; status: string }
 function CreatorDiscovery() {
   const [rows, setRows] = useState<DiscoveryRow[] | null>(null);
   const [error, setError] = useState('');
@@ -434,19 +434,46 @@ function CreatorDiscovery() {
     finally { setBusy(false); }
   }
   return <section className="space-y-4"><h2 className="text-xl font-black">TikTok discovery</h2>
+    <SoundNetworkReview />
     <p className="text-sm text-white/60">Search runs Mondays at 10 a.m. Eastern during daylight saving time, 9 a.m. otherwise. Check the profile and business bio before approving a listing.</p>
     {error && <p role="alert">{error} <button onClick={load} className={btnGhost}>Retry</button></p>}
     {rows?.length === 0 && <p className="text-white/60">No candidates yet. The weekly search requires Anthropic web search access.</p>}
     {rows?.map(r => <article key={r.handle} className="rounded-2xl border border-white/10 p-5 space-y-2">
       <h3 className="font-bold">{r.name} · @{r.handle}</h3><p className="text-xs text-white/60">{r.status} · Found {fmtDate(r.foundAt)} · Followers {r.followers ?? 'unknown'}</p>
       <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[#FFD700] underline">Open TikTok profile</a>
-      {r.artist && <p className="text-sm text-white/70">Artist sound · {r.artist} {r.postViews != null && `· ${r.postViews.toLocaleString()} post views`}</p>}
+      {r.artist && <p className="text-sm text-white/70">Artist sound · {r.artist} {r.soundVideoCount != null && `· ${r.soundVideoCount.toLocaleString()} sound videos`} {r.postViews != null && `· ${r.postViews.toLocaleString()} post views`}</p>}
       <div className="flex gap-4 text-sm text-[#FFD700] underline">{r.soundUrl && <a href={r.soundUrl} target="_blank" rel="noopener noreferrer">Open sound</a>}{r.postUrl && <a href={r.postUrl} target="_blank" rel="noopener noreferrer">Open top post</a>}</div>
       <p className="text-sm text-white/70">{r.bioExcerpt}</p><p className="text-sm">Business contact: <a className="underline" href={`mailto:${r.businessEmail}`}>{r.businessEmail}</a></p>
       {r.agency && <p className="text-sm">Agency / management: {r.agency} {r.agencySourceUrl && /^https:\/\//i.test(r.agencySourceUrl) && <a className="underline text-[#FFD700]" href={r.agencySourceUrl} target="_blank" rel="noopener noreferrer">Source</a>}</p>}
       <div className="flex gap-3"><button disabled={busy} className={btnGold} onClick={() => review(r.handle, 'approved')}>Approve after checking</button><button disabled={busy} className={btnGhost} onClick={() => review(r.handle, 'rejected')}>Reject</button></div>
     </article>)}
   </section>;
+}
+
+interface SoundNetworkRow {
+  handle: string; name: string; profileUrl: string; sound: string; artist: string
+  contact: string | null; followers: number | null; status: string
+}
+function SoundNetworkReview() {
+  const [rows, setRows] = useState<SoundNetworkRow[] | null>(null)
+  const [error, setError] = useState('')
+  const load = useCallback(async () => {
+    try {
+      const data = await api<{ creators: SoundNetworkRow[] }>('/api/portal-admin/tiktok-sound-network')
+      setRows(data.creators); setError('')
+    } catch { setError('Could not load sound-network contacts.') }
+  }, [])
+  useEffect(() => { void load() }, [load])
+  return <section className="space-y-3">
+    <h3 className="font-bold">Sound-grid network</h3>
+    <p className="text-xs text-white/60">Contact details are visible to admins only. Pending profiles are excluded from the campaign catalog.</p>
+    {error && <p role="alert">{error} <button className={btnGhost} onClick={load}>Retry</button></p>}
+    <div className="grid gap-2 sm:grid-cols-2">{rows?.map(row => <article key={row.handle} className="rounded-xl border border-white/10 p-3 space-y-1">
+      <a className="text-[#FFD700] underline text-sm" href={row.profileUrl} target="_blank" rel="noopener noreferrer">@{row.handle}</a>
+      <p className="text-xs text-white/60">{row.artist} · {row.sound} · {row.status}</p>
+      <p className="text-xs text-white/70">{row.followers?.toLocaleString() ?? 'Followers pending'} · {row.contact ?? 'Contact pending'}</p>
+    </article>)}</div>
+  </section>
 }
 
 function SoundCloudHosts() {

@@ -19,6 +19,7 @@ import { allPlans } from './_shared/rolloutPlan'
 import { readHostAnalytics, saveHostAnalytics } from './_shared/soundcloudAnalytics'
 import { SOUNDCLOUD_HOST_REFERENCES } from './_shared/soundcloudHosts'
 import { readDiscovery, saveDiscovery } from './_shared/creatorDiscovery'
+import { soundNetworkAdminRecords } from './_shared/tiktokSoundNetwork'
 import type { Config } from '@netlify/functions'
 import { desc, eq } from 'drizzle-orm'
 import { db } from '../../db/index.js'
@@ -76,6 +77,8 @@ export default async (req: Request) => {
     await saveHostAnalytics(rows)
     return json({ ok: true })
   }
+  if (route === 'tiktok-sound-network' && method === 'GET') return json({ creators: soundNetworkAdminRecords() })
+
   if (route === 'creator-discovery' && method === 'GET') return json({ candidates: await readDiscovery() })
   if (route === 'creator-discovery' && method === 'PATCH') {
     const body = await readJson<{ handle: string; status: string; reviewed: boolean }>(req)

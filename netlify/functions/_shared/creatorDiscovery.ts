@@ -4,10 +4,11 @@ import { portalSettings } from '../../../db/schema.js'
 import type { CatalogInfluencer } from '../../../src/lib/portalApi'
 
 // Edit this list to expand the weekly artist search.
-export const DISCOVERY_ARTISTS = ['Playboi Carti', 'Lil Uzi Vert', 'Nettspend', 'Baby Osama', 'OsamaSon', 'Sixbill']
+export const DISCOVERY_ARTISTS = ['Playboi Carti', 'Lil Uzi Vert', 'Nettspend', 'Baby Osama', 'OsamaSon', 'Sixbill', 'sosocamo', 'Nine Vicious']
 export interface DiscoveryCandidate {
   artist?: string
   soundUrl?: string
+  soundVideoCount?: number
   postUrl?: string
   postViews?: number | null
   agency?: string | null
@@ -45,6 +46,7 @@ export function validCandidate(value: unknown): value is Omit<DiscoveryCandidate
   if (typeof v.handle !== 'string' || !/^[a-zA-Z0-9_.]{2,24}$/.test(v.handle) || typeof v.name !== 'string' || !v.name.trim() || typeof v.bioExcerpt !== 'string' || typeof v.businessEmail !== 'string' || typeof v.sourceUrl !== 'string') return false
   try {
     if (typeof v.artist !== 'string' || !DISCOVERY_ARTISTS.includes(v.artist) || typeof v.soundUrl !== 'string' || typeof v.postUrl !== 'string') return false
+    if (typeof v.soundVideoCount !== 'number' || !Number.isSafeInteger(v.soundVideoCount) || v.soundVideoCount <= 200) return false
     const sound = new URL(v.soundUrl)
     const post = new URL(v.postUrl)
     const tiktok = (u: URL) => u.protocol === 'https:' && ['www.tiktok.com', 'tiktok.com'].includes(u.hostname) && !u.username && !u.password

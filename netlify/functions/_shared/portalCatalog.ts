@@ -5,6 +5,7 @@ import { INFLUENCERS } from '../../../src/data/influencers'
 import { MARKETING_SERVICES, sectionForCreator } from '../../../src/lib/portalShared'
 import type { CatalogInfluencer } from '../../../src/lib/portalApi'
 import { SOUNDCLOUD_HOST_REFERENCES } from './soundcloudHosts'
+import { soundNetworkCreators } from './tiktokSoundNetwork'
 
 /** Only publish web links, never contact addresses. Spotify handles in the
  * legacy roster are curator aliases, not playlist IDs: don't invent URLs. */
@@ -96,8 +97,11 @@ export async function loadPortalCatalog() {
         } } : {}),
       }
     })
+  const base = [...PORTAL_INFLUENCERS.filter(i => i.platform !== 'SoundCloud'), ...soundcloud, ...discovered]
+  const tiktokHandles = new Set(base.filter(i => i.platform === 'TikTok').map(i => i.handle.replace(/^@/, '').toLowerCase()))
+  const additions = soundNetworkCreators().filter(i => !tiktokHandles.has(i.handle.replace(/^@/, '').toLowerCase()))
   return {
-    influencers: [...PORTAL_INFLUENCERS.filter(i => i.platform !== 'SoundCloud'), ...soundcloud, ...discovered],
+    influencers: [...base, ...additions],
     services: MARKETING_SERVICES,
   }
 }
