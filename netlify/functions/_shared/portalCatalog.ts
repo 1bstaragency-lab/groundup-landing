@@ -43,24 +43,24 @@ const verifiedTikTok: Record<string, { followers: number; url: string; checkedAt
     "checkedAt": "2026-12-23T03:38:51.872211+00:00"
   }
 }
-// Public profile counts were checked directly. Views and engagement require
-// a separate post-level review. Other legacy records remain unpublished.
-export const PORTAL_INFLUENCERS: CatalogInfluencer[] = INFLUENCERS.filter(i => i.id in verifiedTikTok).map(i => ({
+// Keep unreviewed non-TikTok listings as supplied, with their existing direct links.
+// TikTok counts use the public profile snapshot; post metrics need separate review.
+export const PORTAL_INFLUENCERS: CatalogInfluencer[] = INFLUENCERS.filter(i => i.platform !== 'TikTok' || i.id in verifiedTikTok).map(i => ({
   id: i.id,
   name: i.name,
   handle: i.handle,
   ...publicLink(i),
   platform: i.platform,
   section: sectionForCreator(i.platform, i.category),
-  followers: verifiedTikTok[i.id].followers,
-  metricsVerified: false,
-  researchSource: { name: 'Public TikTok profile', url: verifiedTikTok[i.id].url, checkedOn: verifiedTikTok[i.id].checkedAt },
+  followers: verifiedTikTok[i.id]?.followers ?? i.followers,
+  metricsVerified: verifiedTikTok[i.id] ? false : undefined,
+  ...(verifiedTikTok[i.id] ? { researchSource: { name: 'Public TikTok profile', url: verifiedTikTok[i.id].url, checkedOn: verifiedTikTok[i.id].checkedAt } } : {}),
   tier: i.tier ?? null,
   category: i.category ?? null,
   niche: i.niche,
   location: i.location,
-  avgViews: null,
-  engagementRate: 0,
+  avgViews: verifiedTikTok[i.id] ? null : i.avgViews ?? null,
+  engagementRate: verifiedTikTok[i.id] ? 0 : i.engagementRate,
 }))
 
 export const PORTAL_CATALOG = { influencers: PORTAL_INFLUENCERS, services: MARKETING_SERVICES }
