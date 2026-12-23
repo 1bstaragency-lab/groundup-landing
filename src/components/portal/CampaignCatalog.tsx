@@ -176,7 +176,7 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
           <div className="space-y-2">
           {Array.from(bundleGroups.entries()).map(([key, group]) => {
             const bundles = group.bundles;
-            const single = section !== 'all' && bundleGroups.size === 1;
+            const single = bundleGroups.size === 1;
             const expanded = single || !!needle || openBundleSection === key;
             return <div key={key} className="rounded-xl border border-white/10 overflow-hidden">
               {!single && <button type="button" aria-expanded={expanded}
