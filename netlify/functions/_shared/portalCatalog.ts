@@ -97,7 +97,9 @@ export async function loadPortalCatalog() {
         } } : {}),
       }
     })
-  const base = [...PORTAL_INFLUENCERS.filter(i => i.platform !== 'SoundCloud'), ...soundcloud, ...discovered]
+  const { readMusicResearch, approvedMusicCreators } = await import('./musicCreatorResearch')
+  const researched = approvedMusicCreators(await readMusicResearch())
+  const base = [...PORTAL_INFLUENCERS.filter(i => i.platform !== 'SoundCloud'), ...soundcloud, ...discovered, ...researched]
   const tiktokHandles = new Set(base.filter(i => i.platform === 'TikTok').map(i => i.handle.replace(/^@/, '').toLowerCase()))
   const additions = soundNetworkCreators().filter(i => !tiktokHandles.has(i.handle.replace(/^@/, '').toLowerCase()))
   return {

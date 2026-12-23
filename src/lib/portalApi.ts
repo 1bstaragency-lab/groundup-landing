@@ -9,6 +9,7 @@ export interface CatalogInfluencer {
   profileUrl?: string | null;
   profileLinkLabel?: string;
   metricsVerified?: boolean;
+  externalRate?: { amountUsd: number; sourceUrl: string; checkedOn: string } | null;
   researchSource?: { name: string; url: string; checkedOn: string };
   soundcloudAnalytics?: {
     followers: number | null;

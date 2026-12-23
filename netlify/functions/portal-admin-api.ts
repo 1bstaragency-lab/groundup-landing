@@ -18,6 +18,7 @@
 import { allPlans } from './_shared/rolloutPlan'
 import { readHostAnalytics, saveHostAnalytics } from './_shared/soundcloudAnalytics'
 import { SOUNDCLOUD_HOST_REFERENCES } from './_shared/soundcloudHosts'
+import { readMusicResearch, saveMusicResearch } from './_shared/musicCreatorResearch'
 import { readDiscovery, saveDiscovery } from './_shared/creatorDiscovery'
 import { soundNetworkAdminRecords } from './_shared/tiktokSoundNetwork'
 import type { Config } from '@netlify/functions'
@@ -77,6 +78,27 @@ export default async (req: Request) => {
     await saveHostAnalytics(rows)
     return json({ ok: true })
   }
+  if (route === 'music-research' && method === 'GET') return json({ rows: await readMusicResearch() })
+  if (route === 'music-research' && method === 'PATCH') {
+    const body = await readJson<{ id: string; status: string; rateUsd: number | null; rateSourceUrl: string; reviewed: boolean }>(req)
+    if (typeof body.status !== 'string' || !['pending', 'approved', 'rejected'].includes(body.status) || (body.status === 'approved' && body.reviewed !== true)) return error(400, 'Review the source before approving.')
+    if (body.rateUsd !== null) {
+      if (typeof body.rateUsd !== 'number' || !Number.isFinite(body.rateUsd) || body.rateUsd <= 0 || body.rateUsd > 1000000) return error(400, 'Enter a valid rate.')
+      try {
+        const url = new URL(body.rateSourceUrl ?? '')
+        if (url.protocol !== 'https:' || url.username || url.password) throw new Error()
+      } catch { return error(400, 'Provide an HTTPS source for the rate.') }
+    }
+    const rows = await readMusicResearch()
+    const row = rows.find(r => r.id === body.id)
+    if (!row) return error(404, 'Creator not found.')
+    row.status = body.status as typeof row.status
+    row.rateUsd = body.rateUsd
+    row.rateSourceUrl = body.rateUsd === null ? '' : (body.rateSourceUrl ?? '')
+    await saveMusicResearch(rows)
+    return json({ ok: true })
+  }
+
   if (route === 'tiktok-sound-network' && method === 'GET') return json({ creators: soundNetworkAdminRecords() })
 
   if (route === 'creator-discovery' && method === 'GET') return json({ candidates: await readDiscovery() })

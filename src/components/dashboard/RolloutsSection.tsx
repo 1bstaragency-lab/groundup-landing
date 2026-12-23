@@ -675,11 +675,11 @@ export function RolloutsSection() {
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => openWizard(type)}
-                  className={`group flex flex-col items-start p-7 rounded-3xl border ${meta.bg} ${meta.border} hover:shadow-[0_0_40px_rgba(0,0,0,0.4)] transition-all duration-300 text-left`}
+                  className={`release-silver-card group flex flex-col items-start p-7 rounded-3xl border transition-all duration-300 text-left`}
                 >
                   <div className={`mb-4 ${meta.color}`}>{meta.icon}</div>
                   <p className={`font-black text-xl uppercase tracking-tighter mb-2 ${meta.color}`}>{type}</p>
-                  <p className="text-[rgba(var(--dash-fg),0.5)] text-[11px] font-medium leading-relaxed mb-5">{meta.desc}</p>
+                  <p className="release-silver-description text-[11px] font-medium leading-relaxed mb-5">{meta.desc}</p>
                   <div className={`flex items-center gap-2 text-[10px] font-black uppercase tracking-widest ${meta.color} group-hover:translate-x-1 transition-transform`}>
                     Plan {type} <ChevronRight size={12} />
                   </div>
