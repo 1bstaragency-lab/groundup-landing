@@ -43,6 +43,7 @@ const LoginPage          = lazy(() => import('./pages/Login').then(m => ({ defau
 const OnboardingFlow     = lazy(() => import('./components/ui/OnboardingFlow').then(m => ({ default: m.OnboardingFlow })));
 
 // Dashboard sections — each its own chunk, loaded when the tab is opened
+const ArtistOverview    = lazy(() => import('./components/dashboard/ArtistOverview').then(m => ({ default: m.ArtistOverview })));
 const HomeSection       = lazy(() => import('./pages/dashboard/HomeSection').then(m => ({ default: m.HomeSection })));
 const RolloutsSection   = lazy(() => import('./components/dashboard/RolloutsSection').then(m => ({ default: m.RolloutsSection })));
 const AnalyticsSection  = lazy(() => import('./components/dashboard/AnalyticsSection').then(m => ({ default: m.AnalyticsSection })));
@@ -170,7 +171,7 @@ function App() {
           >
             <Route index element={<Navigate to="home" replace />} />
             <Route path="account" element={<AccountSection />} />
-            <Route path="home" element={<ClientPortal embedded />} />
+            <Route path="home" element={<ArtistOverview />} />
             <Route path="campaigns" element={<ClientPortal embedded />} />
             <Route path="overview" element={<HomeSection />} />
             <Route path="rollouts" element={<RolloutsSection />} />

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
+import { STATS_REFRESHED_EVENT } from '../lib/statsRefreshEvent'
 
 export interface PlatformSnapshot {
-  platform:     'spotify' | 'soundcloud' | 'youtube' | 'apple_music' | 'tiktok'
+  platform:     'spotify' | 'soundcloud' | 'youtube' | 'apple_music' | 'tiktok' | 'instagram'
   profile_id:   string
   display_name: string | null
   stats:        Record<string, number | string | null>
@@ -12,6 +13,7 @@ export interface PlatformSnapshot {
 }
 
 export interface PlatformStats {
+  snapshots:        Record<string, PlatformSnapshot>
   loading:           boolean
   spotify:           PlatformSnapshot | null
   soundcloud:        PlatformSnapshot | null
@@ -65,6 +67,14 @@ export function usePlatformStats(userId: string | null | undefined): PlatformSta
 
   useEffect(() => { load() /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [userId])
 
+  useEffect(() => {
+    const onRefresh = () => { void load() }
+    window.addEventListener(STATS_REFRESHED_EVENT, onRefresh)
+    return () => window.removeEventListener(STATS_REFRESHED_EVENT, onRefresh)
+    // Reload using the current user.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId])
+
   const spotify    = snapshots['spotify']    ?? null
   const soundcloud = snapshots['soundcloud'] ?? null
   const youtube    = snapshots['youtube']    ?? null
@@ -90,7 +100,7 @@ export function usePlatformStats(userId: string | null | undefined): PlatformSta
   const lastSyncedAt = allTimes[0] ?? null
 
   return {
-    loading,
+    snapshots, loading,
     spotify, soundcloud, youtube,
     monthlyListeners, spotifyFollowers,
     scFollowers, scPlays, scTracks,
