@@ -214,3 +214,33 @@
   .campaign-assistant-trigger { min-width: 0; }
   .campaign-assistant-trigger > span:nth-child(2) { min-width: 0; }
 }
+
+/* Silver finish for campaign cards and the workspace cover. */
+.campaign-builder .campaign-card,
+.campaign-builder .campaign-cover {
+  background: #c8cdd0 url('/assets/silver-skin.jpg') center / cover;
+  color: #17191c;
+  border-color: #a5aaae;
+  box-shadow: inset 0 1px 0 #ffffffa6, 0 5px 16px #0003;
+}
+.campaign-builder .campaign-card [class*="text-white/"] {
+  color: #34383d;
+}
+.campaign-builder .campaign-card .text-\[var\(--channel\)\] {
+  color: #252a30;
+}
+.campaign-builder .campaign-card button {
+  background: #24282d;
+  color: #fff;
+}
+.campaign-builder .campaign-card button:disabled {
+  background: #454b51;
+  color: #fff;
+}
+.campaign-builder .campaign-card a {
+  color: #202d3c;
+}
+.campaign-builder .campaign-card:focus-within,
+.campaign-builder .campaign-card:hover {
+  border-color: #626b74;
+}
