@@ -6,7 +6,7 @@
  */
 import { ChannelArtwork } from '../studio/ChannelArtwork';
 import { tiltCampaignCard, resetCampaignCard } from './campaignTilt';
-import { useMemo, useState, type DragEvent, type ReactNode, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type DragEvent, type ReactNode, type CSSProperties } from 'react';
 import { Check, ExternalLink, GripVertical, Loader2, Megaphone, Plus, Search } from 'lucide-react';
 import { CATALOG_SECTIONS, SECTION_LABEL, formatUSD, type CatalogSection } from '../../lib/portalShared';
 import { fmtCompact, type CatalogInfluencer, type MarketingService } from '../../lib/portalApi';
@@ -96,8 +96,9 @@ function Bars({ title, rows }: { title: string; rows: { key: string; label: stri
   );
 }
 
-export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, section }: {
+export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, section, onSectionChange }: {
   section: CatalogSection | 'all';
+  onSectionChange: (section: CatalogSection | 'all') => void;
   catalog: CatalogData | null;
   error: string | null;
   onRetry: () => void;
@@ -107,6 +108,7 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('followers');
   const [limit, setLimit] = useState(PAGE);
+  useEffect(() => { setQ(''); setLimit(PAGE); }, [section]);
 
   const meta = CATALOG_SECTIONS.find(s => s.id === section);
   const accounts = useMemo(() => (catalog?.influencers ?? []).filter(i => section === 'all' || i.section === section), [catalog, section]);
@@ -129,6 +131,19 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
   return (
     <Shell>
       <div style={themeStyle(section)}>
+
+      <nav aria-label="Marketing sections" className="mb-5">
+        <p className="text-xs text-white/60 mb-2">Select any channel to browse its creators and bundles.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {CATALOG_SECTIONS.map(s => (
+            <button key={s.id} type="button" onClick={() => onSectionChange(s.id)} aria-pressed={section === s.id}
+              style={themeStyle(s.id)} className={`min-h-11 rounded-xl border px-2.5 py-2 text-left text-xs font-bold transition-colors ${section === s.id ? 'border-[var(--channel)] bg-white/10 text-[var(--channel)]' : 'border-white/10 text-white/75 hover:border-[var(--channel)]'}`}>
+              <span aria-hidden className="mr-1.5 text-[var(--channel)]">{THEMES[s.id].icon}</span>{s.label}
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={() => onSectionChange('all')} aria-pressed={section === 'all'} className={`mt-2 min-h-11 w-full rounded-xl border px-3 text-xs font-bold ${section === 'all' ? 'border-[#FFD700] text-[#FFD700]' : 'border-white/10 text-white/70 hover:text-white'}`}>Everything</button>
+      </nav>
 
       <h3 className="font-black text-xl tracking-tight text-[var(--channel)]">{meta?.label ?? 'Everything'}</h3>
       <p className="text-white/55 text-sm mt-1 mb-6">{meta?.blurb ?? 'The full roster and every marketing bundle in one list.'}</p>

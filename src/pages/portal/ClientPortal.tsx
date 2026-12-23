@@ -325,7 +325,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
     } finally { setSubmitting(false); }
   }
 
-  const [channel, setChannel] = useState<CatalogSection | 'all'>('tiktok');
+  const [channel, setChannel] = useState<CatalogSection | 'all'>('all');
   const pct = ((budget - MIN_BUDGET) / (MAX_BUDGET - MIN_BUDGET)) * 100;
 
   return (
@@ -409,7 +409,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
 
       {/* Keep the catalog beside the drop zone; only the catalog scrolls. */}
       <div data-lenis-prevent className={`${mobilePanel === 'catalog' ? 'block' : 'hidden'} lg:block min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto rounded-3xl overscroll-contain pb-20 lg:pb-0`}>
-        <CampaignCatalog key={channel} section={channel} catalog={catalog} error={catalogError} onRetry={loadCatalog} selectedKeys={selectedKeys} onAdd={add} />
+        <CampaignCatalog section={channel} onSectionChange={setChannel} catalog={catalog} error={catalogError} onRetry={loadCatalog} selectedKeys={selectedKeys} onAdd={add} />
       </div>
 
       {/* ── Campaign drop zone ── */}
