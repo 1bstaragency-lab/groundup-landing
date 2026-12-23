@@ -148,6 +148,7 @@ function Campaigns({ data, reload, selectedId: pickedId, setSelectedId }: { data
                   <p className="font-bold text-sm truncate">{c.title}</p>
                   <span className="text-white/50 text-xs font-bold shrink-0">{formatUSD(c.budgetCents)}</span>
                 </div>
+                {c.updates.some(u => u.kind === 'client') && <p className="text-[#FFD700] text-xs mt-1">Client messages · {c.updates.filter(u => u.kind === 'client').length}</p>}
                 <div className="flex items-center justify-between gap-2 mt-1.5">
                   <p className="text-white/40 text-[11px] truncate">{clientById.get(c.clientId)?.company || clientById.get(c.clientId)?.name}</p>
                   <StatusPill status={c.status} />
@@ -259,7 +260,12 @@ function CampaignDetail({ c, client, reload }: { c: PortalCampaign; client?: Adm
       <Card><ScheduleEditor c={c} reload={reload} /></Card>
 
       <Card>
-        <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-white/60 mb-4">Post an update to the client</h3>
+        <h3 className="text-lg font-black mb-2">Publish campaign activity</h3>
+        <p className="text-xs text-white/60 mb-3">Choose a milestone, then add the creator, date or campaign details before publishing.</p>
+        <div className="flex flex-wrap gap-2 mb-4">
+          {['Inquiry sent', 'Creator locked in', 'Creator post scheduled', 'Creator post live', 'Meta ads started', 'Instagram ads started', 'TikTok ads started', 'YouTube ads started', 'Spotify ads started'].map(title =>
+            <button key={title} type="button" className={btnGhost} onClick={() => setForm(f => ({ ...f, title }))}>{title}</button>)}
+        </div>
         <form onSubmit={postUpdate} className="space-y-3">
           <input className={inputCls} placeholder="Title, e.g. “Day 3: 12 creators posted”" value={form.title} onChange={set('title')} required maxLength={200} />
           <textarea className={`${inputCls} h-28 py-3 resize-none`} placeholder="What happened, what's next…" value={form.body} onChange={set('body')} />

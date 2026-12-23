@@ -140,6 +140,20 @@ export default async (req: Request) => {
     })) })
   }
 
+  const replyMatch = route.match(/^campaigns\/(\d+)\/replies$/)
+  if (replyMatch && method === 'POST') {
+    const [campaign] = await db.select().from(portalCampaigns)
+      .where(eq(portalCampaigns.id, Number(replyMatch[1])))
+    if (!campaign || campaign.clientId !== client.id) return error(404, 'Campaign not found.')
+    const body = await readJson<{ message?: unknown }>(req)
+    const message = str(body.message, 5000)
+    if (!message) return error(400, 'Write a message first.')
+    await db.insert(portalUpdates).values({
+      campaignId: campaign.id, kind: 'client', title: 'Client message', body: message,
+    })
+    return json({ ok: true }, { status: 201 })
+  }
+
   if (route === 'campaigns' && method === 'POST') {
     const body = await readJson<{ title: string; budget: number; goals: string; releaseLink: string; releaseDate?: string | null; soundClip?: { start: number; end: number; name: string } | null; items: { kind: string; id: string }[] }>(req)
     const title = str(body.title, 200)

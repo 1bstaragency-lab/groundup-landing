@@ -161,6 +161,16 @@ function Dashboard({ client }: { client: PortalClient }) {
 
   const [tab, setTab] = useState<Tab>('build');
   const [campaigns, setCampaigns] = useState<PortalCampaign[] | null>(null);
+  const [seenAt, setSeenAt] = useState(() => {
+    try { return localStorage.getItem(`gup-activity-seen-${client.id}`) ?? '' } catch { return '' }
+  });
+  const unread = (campaigns ?? []).flatMap(c => c.updates).filter(u => u.kind !== 'client' && u.createdAt > seenAt).length;
+  useEffect(() => {
+    if (tab !== 'campaigns' || !campaigns) return;
+    const now = new Date().toISOString();
+    setSeenAt(now);
+    try { localStorage.setItem(`gup-activity-seen-${client.id}`, now) } catch { /* storage unavailable */ }
+  }, [tab, campaigns, client.id]);
   const [refreshing, setRefreshing] = useState(false);
   const [campaignError, setCampaignError] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<number | null>(null);
@@ -199,7 +209,7 @@ function Dashboard({ client }: { client: PortalClient }) {
           <p className="text-white/50 text-sm mt-3">Welcome, {client.name.split(' ')[0]}. Bring your creators, marketing, and campaign updates together.</p>
           <div className="flex flex-wrap items-center gap-x-5">
             <button onClick={() => setPlanOpen(true)} className="text-[#FFD700] text-xs font-bold min-h-11 underline underline-offset-4">{plan?.status === 'complete' ? 'Edit your yearly plan' : 'Set up your yearly plan'}</button>
-            <Link to="/studio-preview" className="text-white/65 text-xs font-bold min-h-11 inline-flex items-center underline underline-offset-4">Preview Studio</Link>
+            <button onClick={() => pickTab('campaigns')} className="text-white/65 text-xs font-bold min-h-11 inline-flex items-center gap-2 underline underline-offset-4">Campaign activity {unread > 0 && <span className="rounded-full bg-[#FFD700] text-black px-2 py-0.5">{unread} new</span>}</button>
           </div>
         </div>
         <nav className="flex p-1 rounded-full bg-white/[0.04] border border-white/10">
@@ -527,6 +537,18 @@ function CampaignList({ campaigns, refreshing, onRefresh, focusId, onNew }: {
 
 function CampaignCard({ c, highlight }: { c: PortalCampaign; highlight: boolean }) {
   const [showItems, setShowItems] = useState(false);
+  const [message, setMessage] = useState('');
+  const [replyState, setReplyState] = useState('');
+  async function sendMessage(e: FormEvent) {
+    e.preventDefault();
+    if (!message.trim()) return;
+    setReplyState('Sending…');
+    try {
+      await post(`/api/portal/campaigns/${c.id}/replies`, { message });
+      setMessage('');
+      setReplyState('Message sent. It will appear in campaign activity shortly.');
+    } catch { setReplyState('Could not send your message. Please try again.'); }
+  }
   const influencers = c.items.filter(i => i.kind === 'influencer').length;
   const services = c.items.length - influencers;
   return (
@@ -549,8 +571,14 @@ function CampaignCard({ c, highlight }: { c: PortalCampaign; highlight: boolean 
 
       <div className="grid md:grid-cols-[1fr_280px] gap-8 mt-8">
         <div>
-          <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 mb-5">Campaign updates</h3>
+          <h3 className="font-black text-lg mb-5">Campaign activity</h3>
           <UpdatesTimeline updates={c.updates} />
+          <form onSubmit={sendMessage} className="mt-6 space-y-2">
+            <label className="text-sm font-bold" htmlFor={`reply-${c.id}`}>Message the GrounduP team</label>
+            <textarea id={`reply-${c.id}`} className="w-full rounded-xl border border-white/15 bg-white/5 p-3 text-sm" value={message} maxLength={5000} onChange={e => setMessage(e.target.value)} placeholder="Ask a question or share feedback…" required />
+            <button className={btnGhost} disabled={!message.trim() || replyState === 'Sending…'}>Send message</button>
+            <p role="status" className="text-xs text-white/60">{replyState}</p>
+          </form>
         </div>
         <div>
           {c.releaseDate && <p className="text-white/70 text-xs mb-4">Release date · <time dateTime={c.releaseDate}>{formatReleaseDate(c.releaseDate)}</time></p>}
