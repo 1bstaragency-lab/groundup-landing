@@ -79,7 +79,7 @@ export default function ClientPortal() {
   if (user?.mustChangePassword) return <Navigate to="/reset-password" replace />;
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="portal-page min-h-screen bg-black text-white">
       <header className="px-5 sm:px-8 py-4 border-b border-white/5 flex items-center justify-between sticky top-0 z-30 bg-black/85 backdrop-blur">
         <a href="/" aria-label="GrounduP home"><img src="/logo.webp" alt="GrounduP" className="h-8 w-auto" /></a>
         <div className="flex items-center gap-4">
@@ -92,7 +92,7 @@ export default function ClientPortal() {
           )}
         </div>
       </header>
-      <main className="px-4 sm:px-8 py-6 sm:py-10 max-w-7xl mx-auto">
+      <main className="portal-main min-w-0 px-4 sm:px-8 py-6 sm:py-10 max-w-7xl mx-auto">
         {checking ? (
           <div className="flex justify-center py-32"><Loader2 className="animate-spin text-white/30" size={20} /></div>
         ) : client ? (
@@ -192,7 +192,7 @@ function Dashboard({ client }: { client: PortalClient }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-6 mb-8">
+      <div className="portal-dashboard-heading flex flex-wrap items-end justify-between gap-6 mb-8">
         <div>
           <p className="text-[#FFD700] text-[10px] font-black uppercase tracking-[0.25em] mb-2">{client.company || client.name}</p>
           <h1 className="font-black tracking-tighter text-3xl sm:text-5xl">Your sound. <span className="text-[#FFD700] font-normal italic" style={{ fontFamily: '\"Instrument Serif\", Georgia, serif' }}>Your next move.</span></h1>
@@ -215,7 +215,7 @@ function Dashboard({ client }: { client: PortalClient }) {
         </nav>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-5 sm:mb-8" aria-label="Your marketing overview">
+      <div className="portal-overview grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-5 sm:mb-8" aria-label="Your marketing overview">
         {[
           { label: 'Your campaigns', value: campaigns?.length },
           { label: 'In progress', value: campaigns?.filter(c => ['kickoff', 'outreach', 'production', 'live', 'reporting'].includes(c.status)).length },
@@ -402,18 +402,13 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
 
       </div>
 
-      <div id="portal-workspace-switch" className="campaign-mobile-switch lg:hidden scroll-mt-20 flex rounded-full border border-white/15 p-1" aria-label="Campaign workspace">
-        <button onClick={() => setMobilePanel('catalog')} aria-pressed={mobilePanel === 'catalog'} className={`flex-1 h-11 rounded-full text-sm font-bold ${mobilePanel === 'catalog' ? 'bg-white text-black' : 'text-white/70'}`}>Browse marketing</button>
-        <button onClick={() => setMobilePanel('campaign')} aria-pressed={mobilePanel === 'campaign'} className={`flex-1 h-11 rounded-full text-sm font-bold ${mobilePanel === 'campaign' ? 'bg-[#FFD700] text-black' : 'text-white/70'}`}>Your campaign ({selected.length})</button>
-      </div>
-
       {/* Keep the catalog beside the drop zone; only the catalog scrolls. */}
-      <div data-lenis-prevent className={`${mobilePanel === 'catalog' ? 'block' : 'hidden'} lg:block min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto rounded-3xl overscroll-contain pb-20 lg:pb-0`}>
+      <div id="portal-catalog-panel" data-lenis-prevent className={`${mobilePanel === 'catalog' ? 'block' : 'hidden'} lg:block min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto rounded-3xl overscroll-contain pb-20 lg:pb-0`}>
         <CampaignCatalog section={channel} onSectionChange={setChannel} catalog={catalog} error={catalogError} onRetry={loadCatalog} selectedKeys={selectedKeys} onAdd={add} />
       </div>
 
       {/* ── Campaign drop zone ── */}
-      <aside data-lenis-prevent className={`${mobilePanel === 'campaign' ? 'block' : 'hidden'} lg:block min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto overscroll-contain space-y-4 pb-20 lg:pb-0`}>
+      <aside id="portal-campaign-panel" data-lenis-prevent className={`${mobilePanel === 'campaign' ? 'block' : 'hidden'} lg:block min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto overscroll-contain space-y-4 pb-20 lg:pb-0`}>
         <div
           id="your-campaign"
           onDragOver={e => { e.preventDefault(); setDragOver(true); }}
@@ -485,8 +480,8 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
       </aside>
 
       <div className="campaign-mobile-action lg:hidden fixed inset-x-4 z-20 rounded-2xl bg-[#FFD700] text-black shadow-2xl">
-        {notice && <p aria-live="polite" className="text-xs px-4 pt-3 truncate">{notice}</p>}
-        <button onClick={() => { setMobilePanel(mobilePanel === 'catalog' ? 'campaign' : 'catalog'); document.getElementById('portal-workspace-switch')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }); }} className="w-full min-h-12 px-4 text-sm font-black flex items-center justify-between">
+        <span className="sr-only" role="status">{notice}</span>
+        <button aria-label={mobilePanel === 'catalog' ? 'Review campaign' : 'Browse marketing'} onClick={() => { const next = mobilePanel === 'catalog' ? 'campaign' : 'catalog'; setMobilePanel(next); requestAnimationFrame(() => document.getElementById(next === 'campaign' ? 'portal-campaign-panel' : 'portal-catalog-panel')?.scrollIntoView({ behavior: 'instant', block: 'start' })); }} className="w-full min-h-12 px-4 text-sm font-black flex items-center justify-between">
           <span>{selected.length} in your campaign</span><span className="inline-flex items-center gap-1">{mobilePanel === 'catalog' ? 'Review campaign' : 'Browse marketing'}<ArrowRight size={14} /></span>
         </button>
       </div>

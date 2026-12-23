@@ -133,8 +133,13 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
       <div style={themeStyle(section)}>
 
       <nav aria-label="Marketing sections" className="mb-5">
-        <p className="text-xs text-white/60 mb-2">Select any channel to browse its creators and bundles.</p>
-        <div className="grid grid-cols-2 gap-2">
+        <label className="portal-channel-select-label" htmlFor="portal-channel-select">Marketing channel</label>
+        <select id="portal-channel-select" className="portal-channel-select" value={section} onChange={e => onSectionChange(e.target.value as CatalogSection | 'all')}>
+          <option value="all">Everything</option>
+          {CATALOG_SECTIONS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
+        <p className="portal-channel-help text-xs text-white/60 mb-2">Select any channel to browse its creators and bundles.</p>
+        <div className="portal-channel-buttons grid grid-cols-2 gap-2">
           {CATALOG_SECTIONS.map(s => (
             <button key={s.id} type="button" onClick={() => onSectionChange(s.id)} aria-pressed={section === s.id}
               style={themeStyle(s.id)} className={`min-h-11 rounded-xl border px-2.5 py-2 text-left text-xs font-bold transition-colors ${section === s.id ? 'border-[var(--channel)] bg-white/10 text-[var(--channel)]' : 'border-white/10 text-white/75 hover:border-[var(--channel)]'}`}>
@@ -142,7 +147,7 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => onSectionChange('all')} aria-pressed={section === 'all'} className={`mt-2 min-h-11 w-full rounded-xl border px-3 text-xs font-bold ${section === 'all' ? 'border-[#FFD700] text-[#FFD700]' : 'border-white/10 text-white/70 hover:text-white'}`}>Everything</button>
+        <button type="button" onClick={() => onSectionChange('all')} aria-pressed={section === 'all'} className={`portal-channel-all mt-2 min-h-11 w-full rounded-xl border px-3 text-xs font-bold ${section === 'all' ? 'border-[#FFD700] text-[#FFD700]' : 'border-white/10 text-white/70 hover:text-white'}`}>Everything</button>
       </nav>
 
       <h3 className="font-black text-xl tracking-tight text-[var(--channel)]">{meta?.label ?? 'Everything'}</h3>
