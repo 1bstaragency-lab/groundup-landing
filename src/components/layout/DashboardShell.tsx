@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { useNavigate, useLocation } from "react-router-dom"
 import {
   Home, BookOpen, Calendar, Layout, User,
-  Bell, TrendingUp, Users, Network,
+  Bell, TrendingUp, Users,
   MoreHorizontal, X, Settings, Zap, Search,
   LogOut, ChevronDown,
 } from "lucide-react"
@@ -39,8 +39,8 @@ const MENU_ITEMS: MenuItem[] = [
   // ── Core MVP — the 6 pillars ───────────────────────────────────────────────
   { id: "home",        label: "Dashboard",          icon: Home,         mobileShow: true,  isMain: true },
   { id: "rollouts",    label: "Releases",           icon: CdRocketIcon, mobileShow: true,  isMain: true },
-  { id: "scheduler",   label: "Campaigns",          icon: Calendar,     mobileShow: true,  isMain: true },
-  { id: "influencers", label: "Influencer Outreach", icon: Network,     mobileShow: true,  isMain: true, small: true },
+  { id: "campaigns",   label: "Campaigns",          icon: Calendar,     mobileShow: true,  isMain: true },
+  { id: "overview",    label: "Overview",           icon: Layout,       mobileShow: false, isMain: true },
   { id: "analytics",   label: "Analytics",          icon: TrendingUp,   mobileShow: false, isMain: true },
   { id: "learn",       label: "Knowledge Base",     icon: BookOpen,     mobileShow: false, isMain: true, small: true },
   { id: "profile",     label: "Artist Profile",     icon: User,         mobileShow: false, isMain: true },

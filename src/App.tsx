@@ -46,8 +46,6 @@ const OnboardingFlow     = lazy(() => import('./components/ui/OnboardingFlow').t
 const HomeSection       = lazy(() => import('./pages/dashboard/HomeSection').then(m => ({ default: m.HomeSection })));
 const RolloutsSection   = lazy(() => import('./components/dashboard/RolloutsSection').then(m => ({ default: m.RolloutsSection })));
 const AnalyticsSection  = lazy(() => import('./components/dashboard/AnalyticsSection').then(m => ({ default: m.AnalyticsSection })));
-const SchedulerSection  = lazy(() => import('./components/dashboard/SchedulerSection').then(m => ({ default: m.SchedulerSection })));
-const InfluencerSection = lazy(() => import('./components/dashboard/InfluencerSection').then(m => ({ default: m.InfluencerSection })));
 const LearnSection      = lazy(() => import('./components/dashboard/LearnSection').then(m => ({ default: m.LearnSection })));
 const StudioSection     = lazy(() => import('./components/dashboard/StudioSection').then(m => ({ default: m.StudioSection })));
 const ProfileSection    = lazy(() => import('./components/dashboard/ProfileSection').then(m => ({ default: m.ProfileSection })));
@@ -172,15 +170,17 @@ function App() {
           >
             <Route index element={<Navigate to="home" replace />} />
             <Route path="account" element={<AccountSection />} />
-            <Route path="home" element={<HomeSection />} />
+            <Route path="home" element={<ClientPortal embedded />} />
+            <Route path="campaigns" element={<ClientPortal embedded />} />
+            <Route path="overview" element={<HomeSection />} />
             <Route path="rollouts" element={<RolloutsSection />} />
             <Route path="analytics" element={<AnalyticsSection />} />
-            {/* MVP core surfaces (Campaigns = Scheduler component for now) */}
-            <Route path="scheduler" element={<SchedulerSection />} />
-            <Route path="influencers" element={<InfluencerSection />} />
+            {/* Keep old dashboard URLs working. */}
+            <Route path="scheduler" element={<Navigate to="../campaigns" replace />} />
+            <Route path="influencers" element={<Navigate to="../campaigns" replace />} />
 
             {/* Curator merged into Influencer Outreach — keep route as redirect */}
-            <Route path="curator" element={<Navigate to="../influencers" replace />} />
+            <Route path="curator" element={<Navigate to="../campaigns" replace />} />
 
             {/* Knowledge Base is open — Video Library free, PDFs/Articles gated to Pro+ */}
             <Route path="learn"  element={<LearnSection />} />

@@ -8,7 +8,7 @@
  * campaign enters the start sequence and admin-posted updates show up
  * in the campaign timeline.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import {
   ArrowRight, Check, Crown, GripVertical, KeyRound, LayoutGrid, Loader2, LogOut, Megaphone, RefreshCw,
@@ -41,7 +41,7 @@ const btnGold = 'inline-flex items-center justify-center gap-2 h-11 px-6 rounded
 const btnGhost = 'inline-flex items-center justify-center gap-2 h-10 px-4 rounded-full border border-white/10 text-white/70 hover:text-white hover:border-white/25 text-[11px] font-black uppercase tracking-widest transition-colors';
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function ClientPortal() {
+export default function ClientPortal({ embedded = false }: { embedded?: boolean } = {}) {
   const { user, loading, signOut } = useAuth();
   const userId = user?.id;
   const [client, setClient] = useState<PortalClient | null>(null);
@@ -68,7 +68,7 @@ export default function ClientPortal() {
     }
   }, [userId]);
 
-  useEffect(() => { document.title = 'Client Dashboard · GrounduP'; }, []);
+  useEffect(() => { if (!embedded) document.title = 'Client Dashboard · GrounduP'; }, [embedded]);
   useEffect(() => { if (!loading) void loadMe(); }, [loading, loadMe]);
 
   async function logout() {
@@ -79,8 +79,8 @@ export default function ClientPortal() {
   if (user?.mustChangePassword) return <Navigate to="/reset-password" replace />;
 
   return (
-    <div className="portal-page min-h-screen bg-black text-white">
-      <header className="px-5 sm:px-8 py-4 border-b border-white/5 flex items-center justify-between sticky top-0 z-30 bg-black/85 backdrop-blur">
+    <div className={embedded ? "portal-page rounded-3xl bg-black text-white overflow-hidden" : "portal-page min-h-screen bg-black text-white"}>
+      {!embedded && <header className="px-5 sm:px-8 py-4 border-b border-white/5 flex items-center justify-between sticky top-0 z-30 bg-black/85 backdrop-blur">
         <a href="/" aria-label="GrounduP home"><img src="/logo.webp" alt="GrounduP" className="h-8 w-auto" /></a>
         <div className="flex items-center gap-4">
           <span className="hidden sm:inline text-white/30 text-[10px] font-black uppercase tracking-widest">Client Dashboard</span>
@@ -91,7 +91,7 @@ export default function ClientPortal() {
             </button>
           )}
         </div>
-      </header>
+      </header>}
       <main className="portal-main min-w-0 px-4 sm:px-8 py-6 sm:py-10 max-w-7xl mx-auto">
         {checking ? (
           <div className="flex justify-center py-32"><Loader2 className="animate-spin text-white/30" size={20} /></div>
@@ -174,8 +174,7 @@ function Dashboard({ client }: { client: PortalClient }) {
   const [refreshing, setRefreshing] = useState(false);
   const [campaignError, setCampaignError] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<number | null>(null);
-  const userPickedTab = useRef(false);
-  const pickTab = (t: Tab) => { userPickedTab.current = true; setTab(t); };
+  const pickTab = (t: Tab) => setTab(t);
 
   const loadCampaigns = useCallback(async () => {
     setRefreshing(true);
@@ -187,10 +186,8 @@ function Dashboard({ client }: { client: PortalClient }) {
     } catch { setCampaignError('We couldn’t refresh your campaigns. Please try again.'); return null; } finally { setRefreshing(false); }
   }, []);
 
-  // Initial load: land on "My campaigns" if they already have one.
-  useEffect(() => {
-    loadCampaigns().then(c => { if (c && c.length > 0 && !userPickedTab.current) setTab('campaigns'); });
-  }, [loadCampaigns]);
+  // Start in the campaign builder on each visit.
+  useEffect(() => { void loadCampaigns(); }, [loadCampaigns]);
 
   // Keep updates fresh while the dashboard is open.
   useEffect(() => {
