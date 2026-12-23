@@ -7,7 +7,7 @@
 import { ChannelArtwork } from '../studio/ChannelArtwork';
 import { tiltCampaignCard, resetCampaignCard } from './campaignTilt';
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode, type CSSProperties } from 'react';
-import { Check, ExternalLink, GripVertical, Loader2, Megaphone, Plus, Search } from 'lucide-react';
+import { Check, ChevronDown, ExternalLink, GripVertical, Loader2, Megaphone, Plus, Search } from 'lucide-react';
 import { CATALOG_SECTIONS, SECTION_LABEL, formatUSD, type CatalogSection } from '../../lib/portalShared';
 import { fmtCompact, type CatalogInfluencer, type MarketingService } from '../../lib/portalApi';
 
@@ -108,6 +108,7 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('followers');
   const [limit, setLimit] = useState(PAGE);
+  const [openBundleSection, setOpenBundleSection] = useState<string | null>(null);
   useEffect(() => { setQ(''); setLimit(PAGE); }, [section]);
 
   const meta = CATALOG_SECTIONS.find(s => s.id === section);
@@ -119,6 +120,14 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
   const services = (catalog?.services ?? [])
     .filter(s => section === 'all' || s.section === section)
     .filter(s => !needle || `${s.name} ${s.category} ${s.description}`.toLowerCase().includes(needle));
+  const bundleGroups = new Map<string, { section: CatalogSection; label: string; bundles: MarketingService[] }>();
+  for (const service of services) {
+    const key = service.category === 'Ads' ? service.id : service.section;
+    const label = service.category === 'Ads' ? service.name : SECTION_LABEL[service.section];
+    const group = bundleGroups.get(key) ?? { section: service.section, label, bundles: [] };
+    group.bundles.push(service);
+    bundleGroups.set(key, group);
+  }
 
   function dragStart(e: DragEvent, p: DragPayload) {
     e.dataTransfer.setData('text/plain', JSON.stringify(p));
@@ -142,25 +151,25 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
 
       <h3 className="font-black text-xl tracking-tight text-[var(--channel)]">{meta?.label ?? 'Everything'}</h3>
       <p className="text-white/55 text-sm mt-1 mb-6">{meta?.blurb ?? 'The full roster and every marketing bundle in one list.'}</p>
-      {accounts.length > 0 && <SectionAnalytics accounts={accounts} noun={meta?.noun ?? 'accounts'} />}
-
-      <div className="flex flex-wrap gap-3 mb-6">
-        <div className="relative flex-1 min-w-[12rem]">
-          <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40" />
-          <input aria-label="Search this section" className="w-full h-11 pl-10 pr-4 rounded-xl bg-white/[0.04] border border-white/10 text-sm outline-none focus:border-[#FFD700]/50 placeholder:text-white/35" placeholder="Name, handle, niche or city" value={q} onChange={e => { setQ(e.target.value); setLimit(PAGE); }} />
-        </div>
-        {accounts.length > 0 && (
-          <select aria-label="Sort" value={sort} onChange={e => { setSort(e.target.value); setLimit(PAGE); }} className="h-11 rounded-xl border border-white/10 bg-[#111] px-3 text-xs text-white/80">
-            <option value="followers">Most followers</option><option value="engagement">Highest engagement</option><option value="name">Name A–Z</option>
-          </select>
-        )}
-      </div>
-
       {services.length > 0 && (
         <div className="mb-8">
           <h4 className="text-white/60 text-xs font-bold mb-3">Marketing bundles</h4>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
-            {services.map(s => {
+          <div className="space-y-2">
+          {Array.from(bundleGroups.entries()).map(([key, group]) => {
+            const bundles = group.bundles;
+            const single = section !== 'all' && bundleGroups.size === 1;
+            const expanded = single || !!needle || openBundleSection === key;
+            return <div key={key} className="rounded-xl border border-white/10 overflow-hidden">
+              {!single && <button type="button" aria-expanded={expanded}
+                onClick={() => setOpenBundleSection(expanded ? null : key)}
+                className="flex w-full min-h-11 items-center gap-2 px-3 py-2 text-left text-sm font-bold">
+                <span style={themeStyle(group.section)} className="text-[var(--channel)]" aria-hidden>{THEMES[group.section].icon}</span>
+                <span className="flex-1">{group.label}</span>
+                <span className="text-xs text-white/50">{bundles.length}</span>
+                <ChevronDown size={16} className={expanded ? 'rotate-180' : ''}/>
+              </button>}
+              {expanded && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 p-2">
+              {bundles.map(s => {
               const added = selectedKeys.has(`service:${s.id}`);
               return (
                 <article key={s.id} onPointerMove={tiltCampaignCard} onPointerLeave={resetCampaignCard} draggable={!added} onDragStart={e => dragStart(e, { kind: 'service', id: s.id })} style={themeStyle(s.section)} className={`campaign-bundle-card ${cardCls(added)}`}>
@@ -175,10 +184,27 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
                   </div>
                 </article>
               );
-            })}
+              })}
+              </div>}
+            </div>
+          })}
           </div>
         </div>
       )}
+
+      {accounts.length > 0 && <SectionAnalytics accounts={accounts} noun={meta?.noun ?? 'accounts'} />}
+
+      <div className="flex flex-wrap gap-3 mb-6">
+        <div className="relative flex-1 min-w-[12rem]">
+          <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40" />
+          <input aria-label="Search this section" className="w-full h-11 pl-10 pr-4 rounded-xl bg-white/[0.04] border border-white/10 text-sm outline-none focus:border-[#FFD700]/50 placeholder:text-white/35" placeholder="Name, handle, niche or city" value={q} onChange={e => { setQ(e.target.value); setLimit(PAGE); }} />
+        </div>
+        {accounts.length > 0 && (
+          <select aria-label="Sort" value={sort} onChange={e => { setSort(e.target.value); setLimit(PAGE); }} className="h-11 rounded-xl border border-white/10 bg-[#111] px-3 text-xs text-white/80">
+            <option value="followers">Most followers</option><option value="engagement">Highest engagement</option><option value="name">Name A–Z</option>
+          </select>
+        )}
+      </div>
 
       {shown.length > 0 && (
         <>
