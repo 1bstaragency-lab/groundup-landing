@@ -411,7 +411,7 @@ function Requests({ requests, reload }: { requests: CustomRequest[]; reload: () 
   );
 }
 
-interface DiscoveryRow { artist?: string; soundUrl?: string; postUrl?: string; postViews?: number | null; handle: string; name: string; sourceUrl: string; bioExcerpt: string; businessEmail: string; foundAt: string; followers: number | null; status: string }
+interface DiscoveryRow { agency?: string | null; agencySourceUrl?: string | null; artist?: string; soundUrl?: string; postUrl?: string; postViews?: number | null; handle: string; name: string; sourceUrl: string; bioExcerpt: string; businessEmail: string; foundAt: string; followers: number | null; status: string }
 function CreatorDiscovery() {
   const [rows, setRows] = useState<DiscoveryRow[] | null>(null);
   const [error, setError] = useState('');
@@ -436,7 +436,8 @@ function CreatorDiscovery() {
       <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[#FFD700] underline">Open TikTok profile</a>
       {r.artist && <p className="text-sm text-white/70">Artist sound · {r.artist} {r.postViews != null && `· ${r.postViews.toLocaleString()} post views`}</p>}
       <div className="flex gap-4 text-sm text-[#FFD700] underline">{r.soundUrl && <a href={r.soundUrl} target="_blank" rel="noopener noreferrer">Open sound</a>}{r.postUrl && <a href={r.postUrl} target="_blank" rel="noopener noreferrer">Open top post</a>}</div>
-      <p className="text-sm text-white/70">{r.bioExcerpt}</p><p className="text-sm">Business contact: {r.businessEmail}</p>
+      <p className="text-sm text-white/70">{r.bioExcerpt}</p><p className="text-sm">Business contact: <a className="underline" href={`mailto:${r.businessEmail}`}>{r.businessEmail}</a></p>
+      {r.agency && <p className="text-sm">Agency / management: {r.agency} {r.agencySourceUrl && /^https:\/\//i.test(r.agencySourceUrl) && <a className="underline text-[#FFD700]" href={r.agencySourceUrl} target="_blank" rel="noopener noreferrer">Source</a>}</p>}
       <div className="flex gap-3"><button disabled={busy} className={btnGold} onClick={() => review(r.handle, 'approved')}>Approve after checking</button><button disabled={busy} className={btnGhost} onClick={() => review(r.handle, 'rejected')}>Reject</button></div>
     </article>)}
   </section>;

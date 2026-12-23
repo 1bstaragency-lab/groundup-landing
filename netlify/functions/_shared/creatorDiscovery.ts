@@ -6,6 +6,12 @@ import type { CatalogInfluencer } from '../../../src/lib/portalApi'
 // Edit this list to expand the weekly artist search.
 export const DISCOVERY_ARTISTS = ['Playboi Carti', 'Lil Uzi Vert', 'Nettspend', 'Baby Osama', 'OsamaSon', 'Sixbill']
 export interface DiscoveryCandidate {
+  artist?: string
+  soundUrl?: string
+  postUrl?: string
+  postViews?: number | null
+  agency?: string | null
+  agencySourceUrl?: string | null
   handle: string
   name: string
   sourceUrl: string
@@ -35,6 +41,7 @@ export function approvedCreators(items: DiscoveryCandidate[]): CatalogInfluencer
 export function validCandidate(value: unknown): value is Omit<DiscoveryCandidate, 'foundAt' | 'status'> {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
+  if (v.agency != null && (typeof v.agency !== 'string' || !v.agency.trim() || typeof v.agencySourceUrl !== 'string' || !v.agencySourceUrl.startsWith('https://'))) return false
   if (typeof v.handle !== 'string' || !/^[a-zA-Z0-9_.]{2,24}$/.test(v.handle) || typeof v.name !== 'string' || !v.name.trim() || typeof v.bioExcerpt !== 'string' || typeof v.businessEmail !== 'string' || typeof v.sourceUrl !== 'string') return false
   try {
     if (typeof v.artist !== 'string' || !DISCOVERY_ARTISTS.includes(v.artist) || typeof v.soundUrl !== 'string' || typeof v.postUrl !== 'string') return false
