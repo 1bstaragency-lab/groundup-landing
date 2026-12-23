@@ -13,9 +13,9 @@
 import { readPlan, savePlan } from './_shared/rolloutPlan'
 import { validPlan } from '../../src/lib/rolloutPlan'
 import type { Config } from '@netlify/functions'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { db } from '../../db/index.js'
-import { portalCampaigns, portalClients, portalCustomRequests, portalUpdates, type CampaignItem } from '../../db/schema.js'
+import { portalCampaigns, portalClients, portalCustomRequests, portalUpdates, portalSettings, type CampaignItem } from '../../db/schema.js'
 import { loadPortalCatalog, SERVICE_BY_ID } from './_shared/portalCatalog'
 import { MAX_BUDGET, MIN_BUDGET } from '../../src/lib/portalShared'
 import {
@@ -100,6 +100,29 @@ export default async (req: Request) => {
     }
     await savePlan(client.id, plan)
     return json({ plan })
+  }
+
+  if (route === 'campaign-suggestions' && method === 'POST') {
+    const body = await readJson<{ prompt?: unknown }>(req)
+    const prompt = str(body.prompt, 600)
+    if (!prompt) return error(400, 'Describe what you want to market first.')
+    if (!process.env.ANTHROPIC_API_KEY) return error(503, 'The campaign assistant is unavailable right now.')
+    // Atomic per-client cooldown across function instances limits repeated model calls.
+    const key = `campaign_assistant_last:${client.id}`
+    const now = Date.now()
+    const allowed = await db.insert(portalSettings).values({ key, value: String(now) })
+      .onConflictDoUpdate({
+        target: portalSettings.key,
+        set: { value: String(now) },
+        setWhere: sql`cast(${portalSettings.value} as bigint) <= ${now - 15000}`,
+      }).returning({ key: portalSettings.key })
+    if (!allowed.length) return error(429, 'Please wait a few seconds before requesting more suggestions.')
+    try {
+      const { suggestCampaign } = await import('./_shared/campaignAssistant')
+      return json(await suggestCampaign(prompt, await loadPortalCatalog()))
+    } catch {
+      return error(502, 'Suggestions are temporarily unavailable. Please try again.')
+    }
   }
 
   if (route === 'catalog' && method === 'GET') {

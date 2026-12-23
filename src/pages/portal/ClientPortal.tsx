@@ -25,6 +25,7 @@ import {
 } from '../../lib/portalApi';
 import { InvoiceBanner, StageTracker, StatusPill, UpdatesTimeline } from '../../components/portal/CampaignTimeline';
 import { CampaignCatalog, type CatalogData, type DragPayload } from '../../components/portal/CampaignCatalog';
+import { CampaignAssistant } from '../../components/portal/CampaignAssistant';
 import { ChannelShelf } from '../../components/studio/ChannelShelf';
 import { SoundTrim, type SoundClip } from '../../components/studio/SoundTrim';
 import { RolloutWelcome } from '../../components/portal/RolloutWelcome';
@@ -338,6 +339,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
             <p>Explore channels, add creators and shape your rollout.</p>
           </div>
         </header>
+        <CampaignAssistant catalog={catalog} selectedKeys={selectedKeys} onAdd={add}/>
         <div className="flex items-center justify-between gap-3 mb-4">
           <p className="text-white/60 text-sm">Curate your next release.</p>
           <button onClick={toggleSound} aria-pressed={soundEnabled} aria-label="Campaign sound effects" className="min-h-11 px-3 flex items-center gap-2 rounded-full border border-white/15 text-xs text-white/70">{soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}Sound {soundEnabled ? 'on' : 'off'}</button>
