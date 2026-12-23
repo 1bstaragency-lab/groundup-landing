@@ -335,7 +335,7 @@ function Builder({ client, onSubmitted }: { client: PortalClient; onSubmitted: (
           <ChannelShelf value={channel} onChange={setChannel}/>
           <div className="campaign-cover-heading">
             <p className="campaign-cover-kicker">GROUNDUP / RELEASE WORKSPACE</p>
-            <h2>Campaign builder.</h2>
+            <h2>CAMPAIGN BUILDER</h2>
             <p>Explore channels, add creators and shape your rollout.</p>
           </div>
         </header>

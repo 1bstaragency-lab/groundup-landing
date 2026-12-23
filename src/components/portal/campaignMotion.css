@@ -156,14 +156,15 @@
 .campaign-cover-kicker { font-size: 10px; font-weight: 800; letter-spacing: .15em; }
 .campaign-cover-heading h2 {
   font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
-  font-size: clamp(38px, 8.8vw, 132px);
+  font-size: clamp(30px, 7.1vw, 108px);
   font-weight: 900;
-  letter-spacing: -.085em;
-  line-height: .92;
+  letter-spacing: -.065em;
+  line-height: .96;
+  text-transform: uppercase;
   margin: 7px 0 12px;
 }
 .campaign-cover-heading > p:last-child { font-size: clamp(13px, 1.2vw, 17px); color: #48483f; }
 @media (max-width: 600px) {
   .campaign-cover { border-radius: 15px; padding: 10px; }
-  .campaign-cover-heading h2 { font-size: clamp(36px, 10vw, 60px); }
+  .campaign-cover-heading h2 { font-size: clamp(23px, 7.2vw, 43px); }
 }
