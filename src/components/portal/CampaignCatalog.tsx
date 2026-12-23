@@ -132,22 +132,12 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
     <Shell>
       <div style={themeStyle(section)}>
 
-      <nav aria-label="Marketing sections" className="mb-5">
-        <label className="portal-channel-select-label" htmlFor="portal-channel-select">Marketing channel</label>
-        <select id="portal-channel-select" className="portal-channel-select" value={section} onChange={e => onSectionChange(e.target.value as CatalogSection | 'all')}>
+      <nav aria-label="Marketing sections" className="mb-4">
+        <label className="block text-xs font-bold text-white/75 mb-1.5" htmlFor="portal-channel-select">Marketing channel</label>
+        <select id="portal-channel-select" className="block w-full min-h-11 rounded-xl border border-white/25 bg-[#171714] px-3 text-white" value={section} onChange={e => onSectionChange(e.target.value as CatalogSection | 'all')}>
           <option value="all">Everything</option>
           {CATALOG_SECTIONS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
-        <p className="portal-channel-help text-xs text-white/60 mb-2">Select any channel to browse its creators and bundles.</p>
-        <div className="portal-channel-buttons grid grid-cols-2 gap-2">
-          {CATALOG_SECTIONS.map(s => (
-            <button key={s.id} type="button" onClick={() => onSectionChange(s.id)} aria-pressed={section === s.id}
-              style={themeStyle(s.id)} className={`min-h-11 rounded-xl border px-2.5 py-2 text-left text-xs font-bold transition-colors ${section === s.id ? 'border-[var(--channel)] bg-white/10 text-[var(--channel)]' : 'border-white/10 text-white/75 hover:border-[var(--channel)]'}`}>
-              <span aria-hidden className="mr-1.5 text-[var(--channel)]">{THEMES[s.id].icon}</span>{s.label}
-            </button>
-          ))}
-        </div>
-        <button type="button" onClick={() => onSectionChange('all')} aria-pressed={section === 'all'} className={`portal-channel-all mt-2 min-h-11 w-full rounded-xl border px-3 text-xs font-bold ${section === 'all' ? 'border-[#FFD700] text-[#FFD700]' : 'border-white/10 text-white/70 hover:text-white'}`}>Everything</button>
       </nav>
 
       <h3 className="font-black text-xl tracking-tight text-[var(--channel)]">{meta?.label ?? 'Everything'}</h3>
@@ -173,7 +163,7 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
             {services.map(s => {
               const added = selectedKeys.has(`service:${s.id}`);
               return (
-                <article key={s.id} onPointerMove={tiltCampaignCard} onPointerLeave={resetCampaignCard} draggable={!added} onDragStart={e => dragStart(e, { kind: 'service', id: s.id })} style={themeStyle(s.section)} className={cardCls(added)}>
+                <article key={s.id} onPointerMove={tiltCampaignCard} onPointerLeave={resetCampaignCard} draggable={!added} onDragStart={e => dragStart(e, { kind: 'service', id: s.id })} style={themeStyle(s.section)} className={`campaign-bundle-card ${cardCls(added)}`}>
                   <ChannelArtwork channel={s.section} />
                   <div className="flex items-start gap-3 mt-3">
                     <Megaphone size={15} className="text-[var(--channel)] mt-0.5 shrink-0" />
