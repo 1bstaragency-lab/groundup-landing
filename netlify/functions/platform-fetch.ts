@@ -49,7 +49,7 @@ export const handler: Handler = async (event) => {
     return {
       statusCode: 200,
       headers: { ...CORS, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ok: false, error: 'unknown_platform', message: "We don't recognize that URL — paste a matching Spotify, SoundCloud, YouTube, TikTok, or Instagram profile link." }),
+      body: JSON.stringify({ ok: false, error: 'unknown_platform', message: "We don't recognize that URL — paste a matching Spotify, SoundCloud, YouTube, or TikTok profile link." }),
     }
   }
 
@@ -74,7 +74,6 @@ export const handler: Handler = async (event) => {
   if (supabase) {
     const urlColumn =
       detected.platform === 'tiktok' ? 'tiktok_url' :
-      detected.platform === 'instagram' ? 'instagram_url' :
       detected.platform === 'soundcloud' ? 'soundcloud_url' :
       detected.platform === 'youtube'    ? 'youtube_url'    :
                                             'spotify_url'

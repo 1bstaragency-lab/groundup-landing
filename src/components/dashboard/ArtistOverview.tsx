@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, BarChart2, Camera, Music2, Play, Radio, Users } from 'lucide-react'
+import { ArrowUpRight, BarChart2, Music2, Play, Radio, Users } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { usePlatformStats, formatStat } from '../../hooks/usePlatformStats'
 import { INK, DIM, FAINT, CARD } from '../../lib/dashboard-theme'
@@ -9,7 +9,6 @@ import { GOLDD } from '../../lib/brand-tokens'
 
 const platforms = [
   { id: 'spotify', name: 'Spotify', icon: Music2, color: '#1DB954', metrics: [['monthlyListeners', 'Monthly listeners'], ['followers', 'Followers']] },
-  { id: 'instagram', name: 'Instagram', icon: Camera, color: '#C65386', metrics: [['followers', 'Followers'], ['views', 'Views']] },
   { id: 'tiktok', name: 'TikTok', icon: Play, color: '#29B8BE', metrics: [['followers', 'Followers'], ['views', 'Views']] },
   { id: 'youtube', name: 'YouTube', icon: BarChart2, color: '#E03C31', metrics: [['subscribers', 'Subscribers'], ['videos', 'Videos']] },
   { id: 'soundcloud', name: 'SoundCloud', icon: Radio, color: '#F47721', metrics: [['followers', 'Followers'], ['plays', 'Plays']] },

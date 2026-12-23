@@ -12,7 +12,7 @@ export function AnalyticsSection() {
   useEffect(() => {
     if (!user?.id) return
     const target = window.location.hash.slice(1)
-    if (['spotify', 'soundcloud', 'youtube', 'tiktok', 'instagram'].includes(target)) {
+    if (['spotify', 'soundcloud', 'youtube', 'tiktok'].includes(target)) {
       document.getElementById(`connection-${target}`)?.scrollIntoView({ block: 'start' })
     }
   }, [user?.id])
@@ -72,7 +72,6 @@ export function AnalyticsSection() {
           <div id="connection-soundcloud" className="scroll-mt-20"><PlatformDataCard userId={user.id} platform="soundcloud" /></div>
           <div id="connection-youtube" className="scroll-mt-20"><PlatformDataCard userId={user.id} platform="youtube" /></div>
           <div id="connection-tiktok" className="scroll-mt-20"><PlatformDataCard userId={user.id} platform="tiktok" /></div>
-          <div id="connection-instagram" className="scroll-mt-20"><PlatformDataCard userId={user.id} platform="instagram" /></div>
         </div>
       )}
     </div>

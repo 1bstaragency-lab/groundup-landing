@@ -12,7 +12,7 @@ const UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36'
 
-export type Platform = 'spotify' | 'soundcloud' | 'youtube' | 'tiktok' | 'instagram'
+export type Platform = 'spotify' | 'soundcloud' | 'youtube' | 'tiktok'
 
 export interface ScrapeResult {
   platform:     Platform
@@ -44,8 +44,6 @@ export function detectPlatform(url: string): { platform: Platform; profileId: st
   }
   if (host === 'tiktok.com' && /^@[a-zA-Z0-9_.]+$/.test(parts[0] ?? '') && parts.length === 1)
     return { platform: 'tiktok', profileId: parts[0].slice(1) }
-  if (host === 'instagram.com' && /^[a-zA-Z0-9_.]+$/.test(parts[0] ?? '') && parts.length === 1 && !['accounts','explore','reels','p','stories','direct'].includes(parts[0].toLowerCase()))
-    return { platform: 'instagram', profileId: parts[0] }
 
   return null
 }
@@ -549,11 +547,10 @@ export function parseSocialProfile(text: string): Record<string, number | null> 
   return { followers: read('followers'), views: read('views'), likes: read('likes'), following: read('following') }
 }
 
-async function scrapeSocial(platform: 'tiktok' | 'instagram', profileId: string): Promise<ScrapeResult> {
-  const url = platform === 'tiktok' ? `https://www.tiktok.com/@${profileId}` : `https://www.instagram.com/${profileId}/`
+async function scrapeSocial(platform: 'tiktok', profileId: string): Promise<ScrapeResult> {
+  const url = `https://www.tiktok.com/@${profileId}`
   let stats: Record<string, number | null> = { followers: null, views: null, likes: null, following: null }
   const html = await publicHtml(url).catch(() => '')
-  if (platform === 'tiktok') {
     const payload = html.match(/<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)<\/script>/s)?.[1]
     if (payload) {
       const detail = JSON.parse(payload).__DEFAULT_SCOPE__?.['webapp.user-detail']?.userInfo
@@ -563,10 +560,6 @@ async function scrapeSocial(platform: 'tiktok' | 'instagram', profileId: string)
         stats = { followers: number(s.followerCount), following: number(s.followingCount), likes: number(s.heartCount), videos: number(s.videoCount) }
       }
     }
-  } else {
-    const description = parseMeta(html)['og:description'] ?? ''
-    stats = parseSocialProfile(description)
-  }
   // Reader output can contain suggested accounts. Only parse the profile's own
   // description, which explicitly identifies the requested handle.
   if (stats.followers === null) {

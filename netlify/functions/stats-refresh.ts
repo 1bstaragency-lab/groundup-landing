@@ -40,12 +40,11 @@ const CORS = {
 // the user logs in repeatedly (page refreshes, multiple tabs, etc).
 const COOLDOWN_HOURS = 6
 
-const URL_FIELD: Record<Platform, 'spotify_url' | 'soundcloud_url' | 'youtube_url' | 'tiktok_url' | 'instagram_url'> = {
+const URL_FIELD: Record<Platform, 'spotify_url' | 'soundcloud_url' | 'youtube_url' | 'tiktok_url'> = {
   spotify:    'spotify_url',
   soundcloud: 'soundcloud_url',
   youtube:    'youtube_url',
   tiktok: 'tiktok_url',
-  instagram: 'instagram_url',
 }
 
 const handler: Handler = async (event) => {
@@ -76,7 +75,7 @@ const handler: Handler = async (event) => {
 
   const { data: prefs } = await supabase
     .from('artist_preferences')
-    .select('artist_name, spotify_url, soundcloud_url, youtube_url, tiktok_url, instagram_url, last_auto_synced_at, latest_insight')
+    .select('artist_name, spotify_url, soundcloud_url, youtube_url, tiktok_url, last_auto_synced_at, latest_insight')
     .eq('user_id', userId)
     .maybeSingle()
 

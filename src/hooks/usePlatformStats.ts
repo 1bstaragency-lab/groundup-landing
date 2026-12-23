@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabaseClient'
 import { STATS_REFRESHED_EVENT } from '../lib/statsRefreshEvent'
 
 export interface PlatformSnapshot {
-  platform:     'spotify' | 'soundcloud' | 'youtube' | 'apple_music' | 'tiktok' | 'instagram'
+  platform:     'spotify' | 'soundcloud' | 'youtube' | 'apple_music' | 'tiktok'
   profile_id:   string
   display_name: string | null
   stats:        Record<string, number | string | null>

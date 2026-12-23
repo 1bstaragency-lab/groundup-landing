@@ -8,21 +8,20 @@ import { platformRequest } from '../../lib/platformSync'
 import { supabase } from "../../lib/supabaseClient"
 import { STATS_REFRESHED_EVENT } from "../../lib/statsRefreshEvent"
 
-export type PlatformId = 'spotify' | 'soundcloud' | 'youtube' | 'tiktok' | 'instagram'
+export type PlatformId = 'spotify' | 'soundcloud' | 'youtube' | 'tiktok'
 
 interface PlatformMeta {
   label:      string
   accent:     string  // tailwind color suffix e.g. 'green-400'
   border:     string  // border color class
   bg:         string  // accent background
-  urlField:   'spotify_url' | 'soundcloud_url' | 'youtube_url' | 'tiktok_url' | 'instagram_url'
+  urlField:   'spotify_url' | 'soundcloud_url' | 'youtube_url' | 'tiktok_url'
   hint:       string
   placeholder:string
 }
 
 const META: Record<PlatformId, PlatformMeta> = {
   tiktok: { label: 'TikTok', accent: 'text-cyan-500', border: 'border-cyan-500/20', bg: 'bg-cyan-500/10 border-cyan-500/20', urlField: 'tiktok_url', hint: 'Paste your TikTok profile URL', placeholder: 'https://www.tiktok.com/@your-handle' },
-  instagram: { label: 'Instagram', accent: 'text-pink-500', border: 'border-pink-500/20', bg: 'bg-pink-500/10 border-pink-500/20', urlField: 'instagram_url', hint: 'Paste your Instagram profile URL', placeholder: 'https://www.instagram.com/your-handle/' },
   spotify: {
     label: 'Spotify',
     accent: 'text-green-400',
@@ -88,7 +87,6 @@ function statTiles(platform: PlatformId, snap: Snapshot): StatTile[] {
   const s = snap.stats ?? {}
   switch (platform) {
     case 'tiktok':
-    case 'instagram':
       return [{ label: 'Followers', value: s.followers }, { label: 'Views', value: s.views }, { label: 'Likes', value: s.likes }]
     case 'spotify':
       return [
