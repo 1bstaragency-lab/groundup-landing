@@ -5,6 +5,7 @@ import { CheckCircle, Sparkles } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { DashboardShell } from '../components/layout/DashboardShell';
 import { DashboardThemeProvider } from '../lib/dashboard-theme';
+import { platformRequest } from '../lib/platformSync';
 import { STATS_REFRESHED_EVENT } from '../lib/statsRefreshEvent';
 
 export function Dashboard() {
@@ -22,11 +23,7 @@ export function Dashboard() {
     refreshedFor.current = user.id;
     (async () => {
       try {
-        const res = await fetch('/.netlify/functions/stats-refresh', {
-          method:  'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body:    JSON.stringify({ userId: user.id }),
-        });
+        const res = await platformRequest('stats-refresh', { userId: user.id });
         const data = await res.json().catch(() => null);
         if (data?.insight) {
           setInsight(data.insight);

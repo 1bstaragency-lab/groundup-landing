@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { Iphone } from '@/components/ui/iphone';
 import { TrendingUp, Music2, Newspaper, Trophy, ListMusic } from 'lucide-react';
 import { PIXEL, SCRIPT, BG, INK, DIM, FAINT, GOLD, GOLDD, BLUE } from '../lib/brand-tokens';
 import { WAITLIST_MODE } from '../lib/featureFlags';
@@ -231,11 +232,13 @@ const APP_TABS = ['HOME', 'ROLLOUT', 'REACH', 'TIKTOK', 'STATS'];
 
 function IPhoneDemo() {
   const [scene, setScene] = useState(0);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
+    if (reducedMotion) return;
     const t = setTimeout(() => setScene(s => (s + 1) % SCENE_MS.length), SCENE_MS[scene]);
     return () => clearTimeout(t);
-  }, [scene]);
+  }, [scene, reducedMotion]);
 
   const inMessages = scene <= 7;
   const inHome     = scene === 8 || scene === 9;
@@ -244,11 +247,8 @@ function IPhoneDemo() {
 
   return (
     <div className="relative mx-auto" style={{ width: 300 }}>
-      <div className="relative rounded-[48px] p-[10px]" style={{ background: '#111', boxShadow: '0 40px 80px rgba(0,0,0,0.28), inset 0 0 0 2px #333' }}>
-        <div className="relative rounded-[38px] overflow-hidden" style={{ height: 596, background: '#000' }}>
-
-          <div className="absolute left-1/2 -translate-x-1/2 top-2.5 z-40 rounded-full" style={{ width: 86, height: 24, background: '#000' }} />
-
+      <Iphone aria-label="Animated GrounduP product preview">
+        <div className="absolute top-0 left-0 overflow-hidden" style={{ width: 280, height: 874 / (402 / 280), transform: 'scale(' + (402 / 280) + ')', transformOrigin: 'top left', background: '#000' }}>
           <AnimatePresence mode="wait">
             {inMessages && (
               <motion.div key="messages" className="absolute inset-0 flex flex-col"
@@ -455,7 +455,7 @@ function IPhoneDemo() {
 
           <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-40 rounded-full" style={{ width: 90, height: 4, background: inMessages ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.4)' }} />
         </div>
-      </div>
+      </Iphone>
 
       <p className="text-center mt-5" style={{ fontFamily: PIXEL, fontSize: 10, letterSpacing: '0.12em', color: DIM }}>
         LIVE DEMO — TEXT UP, DROP, REPEAT

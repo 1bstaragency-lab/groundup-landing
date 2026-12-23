@@ -40,10 +40,12 @@ const CORS = {
 // the user logs in repeatedly (page refreshes, multiple tabs, etc).
 const COOLDOWN_HOURS = 6
 
-const URL_FIELD: Record<Platform, 'spotify_url' | 'soundcloud_url' | 'youtube_url'> = {
+const URL_FIELD: Record<Platform, 'spotify_url' | 'soundcloud_url' | 'youtube_url' | 'tiktok_url' | 'instagram_url'> = {
   spotify:    'spotify_url',
   soundcloud: 'soundcloud_url',
   youtube:    'youtube_url',
+  tiktok: 'tiktok_url',
+  instagram: 'instagram_url',
 }
 
 const handler: Handler = async (event) => {
@@ -67,9 +69,14 @@ const handler: Handler = async (event) => {
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
 
+  const token = event.headers.authorization?.replace(/^Bearer\s+/i, '')
+  if (!token) return { statusCode: 401, headers: CORS, body: 'Sign in required' }
+  const { data: { user }, error: authError } = await supabase.auth.getUser(token)
+  if (authError || !user || user.id !== userId) return { statusCode: 403, headers: CORS, body: 'Forbidden' }
+
   const { data: prefs } = await supabase
     .from('artist_preferences')
-    .select('artist_name, spotify_url, soundcloud_url, youtube_url, last_auto_synced_at, latest_insight')
+    .select('artist_name, spotify_url, soundcloud_url, youtube_url, tiktok_url, instagram_url, last_auto_synced_at, latest_insight')
     .eq('user_id', userId)
     .maybeSingle()
 
@@ -126,7 +133,7 @@ const handler: Handler = async (event) => {
   await Promise.all(connected.map(async ({ platform, profileId }) => {
     try {
       const result = await scrapeByPlatform(platform, profileId)
-      fresh.push({ platform, result })
+      if (Object.values(result.stats).some(v => typeof v === 'number' && Number.isFinite(v))) fresh.push({ platform, result })
     } catch (err) {
       console.error(`[stats-refresh:${platform}] scrape error:`, err)
     }
@@ -179,7 +186,7 @@ const handler: Handler = async (event) => {
     }
   }
 
-  await supabase
+  if (fresh.length > 0) await supabase
     .from('artist_preferences')
     .update({
       last_auto_synced_at: new Date().toISOString(),

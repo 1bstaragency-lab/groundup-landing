@@ -3,6 +3,8 @@ import { ArrowUpRight, BarChart2, Camera, Music2, Play, Radio, Users } from 'luc
 import { useAuth } from '../../hooks/useAuth'
 import { usePlatformStats, formatStat } from '../../hooks/usePlatformStats'
 import { INK, DIM, FAINT, CARD } from '../../lib/dashboard-theme'
+import { NumberTicker } from '@/components/ui/number-ticker'
+import { Status, StatusIndicator, StatusLabel } from '@/components/ui/status'
 import { GOLDD } from '../../lib/brand-tokens'
 
 const platforms = [
@@ -42,7 +44,7 @@ export function ArtistOverview() {
     <section aria-label="Artist highlights" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {headline.map(item => <div key={item.label} className="rounded-2xl p-4 sm:p-5 min-w-0" style={{ background: CARD, border: `1px solid ${FAINT}` }}>
         <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: DIM }}>{item.label}</p>
-        <p className="text-2xl sm:text-3xl font-black mt-2" style={{ color: INK }}>{stats.loading ? '—' : formatStat(item.value)}</p>
+        <p className="text-2xl sm:text-3xl font-black mt-2" style={{ color: INK }}>{stats.loading || item.value === null ? '—' : <NumberTicker value={item.value} className="text-inherit tracking-tight" aria-label={formatStat(item.value)} />}</p>
       </div>)}
     </section>
     <section className="space-y-3" aria-label="Platform analytics">
@@ -58,7 +60,10 @@ export function ArtistOverview() {
           return <article key={p.id} className="rounded-2xl p-5 space-y-4" style={{ background: CARD, border: `1px solid ${FAINT}` }}>
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-black flex items-center gap-2" style={{ color: INK }}><Icon size={18} style={{ color: p.color }} />{p.name}</h3>
-              <span className="text-[10px] font-bold uppercase" style={{ color: DIM }}>{stats.loading ? 'Loading' : snapshot ? 'Data available' : 'No data'}</span>
+              {stats.loading ? <span className="text-xs" style={{ color: DIM }}>Loading</span> :
+                <Status status={snapshot ? 'online' : 'offline'} style={{ color: DIM }}>
+                  <StatusIndicator /><StatusLabel>{snapshot ? 'Data available' : 'No data'}</StatusLabel>
+                </Status>}
             </div>
             {snapshot ? <>
               <div className="grid grid-cols-2 gap-3">{p.metrics.map(([key, label]) => <div key={key}>
@@ -66,7 +71,7 @@ export function ArtistOverview() {
                 <p className="text-xl font-black" style={{ color: INK }}>{metricValue(snapshot.stats?.[key])}</p>
               </div>)}</div>
               <p className="text-xs" style={{ color: DIM }}>Updated {new Date(snapshot.fetched_at).toLocaleString()}</p>
-            </> : <p className="text-sm" style={{ color: DIM }}>{p.id === 'instagram' || p.id === 'tiktok' ? 'No synced data available yet.' : 'Link your account in Analytics to see your metrics.'}</p>}
+            </> : <p className="text-sm" style={{ color: DIM }}><Link to={`/dashboard/analytics#${p.id}`} className="font-bold underline underline-offset-4" style={{ color: GOLDD }}>Connect {p.name}</Link></p>}
           </article>
         })}
       </div>

@@ -14,6 +14,8 @@
   "dependencies": {
     "@animate-ui/react": "^2.5.2",
     "@anthropic-ai/sdk": "^0.96.0",
+    "@heroui/react": "^3.2.9",
+    "@internationalized/date": "^3.12.4",
     "@netlify/database": "^1.1.0",
     "@netlify/functions": "^5.2.1",
     "@number-flow/react": "^0.6.0",
@@ -34,6 +36,8 @@
     "motion": "^15.0.3",
     "radix-ui": "^1.9.1",
     "react": "^19.2.5",
+    "react-aria": "^3.54.0",
+    "react-aria-components": "^1.23.0",
     "react-dom": "^19.2.5",
     "react-router-dom": "^7.15.0",
     "stripe": "^22.1.1",

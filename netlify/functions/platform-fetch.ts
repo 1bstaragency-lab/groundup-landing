@@ -29,7 +29,7 @@ export const handler: Handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' }
   if (event.httpMethod !== 'POST')   return { statusCode: 405, headers: CORS, body: 'Method not allowed' }
 
-  let body: { userId?: string; url?: string }
+  let body: { userId?: string; url?: string; expectedPlatform?: string }
   try { body = JSON.parse(event.body ?? '{}') }
   catch { return { statusCode: 400, headers: CORS, body: 'Invalid JSON' } }
 
@@ -38,12 +38,18 @@ export const handler: Handler = async (event) => {
     return { statusCode: 400, headers: CORS, body: 'userId + url required' }
   }
 
+  const supabase = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null
+  const token = event.headers.authorization?.replace(/^Bearer\s+/i, '')
+  if (!supabase || !token) return { statusCode: 401, headers: CORS, body: 'Sign in required' }
+  const { data: { user }, error: authError } = await supabase.auth.getUser(token)
+  if (authError || !user || user.id !== userId) return { statusCode: 403, headers: CORS, body: 'Forbidden' }
+
   const detected = detectPlatform(url)
-  if (!detected) {
+  if (!detected || (body.expectedPlatform && detected.platform !== body.expectedPlatform)) {
     return {
       statusCode: 200,
       headers: { ...CORS, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ok: false, error: 'unknown_platform', message: "We don't recognize that URL — paste a Spotify, SoundCloud, or YouTube link." }),
+      body: JSON.stringify({ ok: false, error: 'unknown_platform', message: "We don't recognize that URL — paste a matching Spotify, SoundCloud, YouTube, TikTok, or Instagram profile link." }),
     }
   }
 
@@ -59,10 +65,16 @@ export const handler: Handler = async (event) => {
     }
   }
 
+  if (!Object.values(result.stats).some(v => typeof v === 'number' && Number.isFinite(v))) {
+    return { statusCode: 200, headers: { ...CORS, 'Content-Type': 'application/json' }, body: JSON.stringify({
+      ok: false, error: 'no_public_metrics', message: 'The public page did not expose readable metrics. Check the profile link or try again later.',
+    }) }
+  }
   const saveWarnings: string[] = []
-  if (SUPABASE_URL && SUPABASE_KEY) {
-    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
+  if (supabase) {
     const urlColumn =
+      detected.platform === 'tiktok' ? 'tiktok_url' :
+      detected.platform === 'instagram' ? 'instagram_url' :
       detected.platform === 'soundcloud' ? 'soundcloud_url' :
       detected.platform === 'youtube'    ? 'youtube_url'    :
                                             'spotify_url'
@@ -103,6 +115,9 @@ export const handler: Handler = async (event) => {
       saveWarnings.push(`Snapshot not stored: ${snapErr.message}`)
     }
   }
+
+  if (saveWarnings.length) return { statusCode: 200, headers: { ...CORS, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ok: false, message: 'Metrics could not be saved. Please try again.' }) }
 
   return {
     statusCode: 200,

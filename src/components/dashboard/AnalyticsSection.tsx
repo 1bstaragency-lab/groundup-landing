@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { BarChart2, RefreshCw } from 'lucide-react'
 import { PlatformDataCard } from './PlatformDataCard'
 import { useAuth } from '../../hooks/useAuth'
@@ -8,6 +9,13 @@ import { INK, DIM, FAINT, CARD } from '../../lib/dashboard-theme'
 export function AnalyticsSection() {
   const { user } = useAuth()
   const stats = usePlatformStats(user?.id ?? null)
+  useEffect(() => {
+    if (!user?.id) return
+    const target = window.location.hash.slice(1)
+    if (['spotify', 'soundcloud', 'youtube', 'tiktok', 'instagram'].includes(target)) {
+      document.getElementById(`connection-${target}`)?.scrollIntoView({ block: 'start' })
+    }
+  }, [user?.id])
 
   // Platform-brand colors kept (Spotify green, YouTube red are real brand
   // colors, not decorative); "Total Reach" uses the gold accent.
@@ -60,9 +68,11 @@ export function AnalyticsSection() {
       {/* Platform link cards — paste URL, pull live public data */}
       {user && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <PlatformDataCard userId={user.id} platform="spotify" />
-          <PlatformDataCard userId={user.id} platform="soundcloud" />
-          <PlatformDataCard userId={user.id} platform="youtube" />
+          <div id="connection-spotify" className="scroll-mt-20"><PlatformDataCard userId={user.id} platform="spotify" /></div>
+          <div id="connection-soundcloud" className="scroll-mt-20"><PlatformDataCard userId={user.id} platform="soundcloud" /></div>
+          <div id="connection-youtube" className="scroll-mt-20"><PlatformDataCard userId={user.id} platform="youtube" /></div>
+          <div id="connection-tiktok" className="scroll-mt-20"><PlatformDataCard userId={user.id} platform="tiktok" /></div>
+          <div id="connection-instagram" className="scroll-mt-20"><PlatformDataCard userId={user.id} platform="instagram" /></div>
         </div>
       )}
     </div>

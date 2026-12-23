@@ -1,24 +1,28 @@
 "use client"
 
+import { Button } from "@heroui/react"
 import { useEffect, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Music2, Loader2, RefreshCw, Check, ExternalLink, AlertCircle } from "lucide-react"
+import { platformRequest } from '../../lib/platformSync'
 import { supabase } from "../../lib/supabaseClient"
 import { STATS_REFRESHED_EVENT } from "../../lib/statsRefreshEvent"
 
-export type PlatformId = 'spotify' | 'soundcloud' | 'youtube'
+export type PlatformId = 'spotify' | 'soundcloud' | 'youtube' | 'tiktok' | 'instagram'
 
 interface PlatformMeta {
   label:      string
   accent:     string  // tailwind color suffix e.g. 'green-400'
   border:     string  // border color class
   bg:         string  // accent background
-  urlField:   'spotify_url' | 'soundcloud_url' | 'youtube_url'
+  urlField:   'spotify_url' | 'soundcloud_url' | 'youtube_url' | 'tiktok_url' | 'instagram_url'
   hint:       string
   placeholder:string
 }
 
 const META: Record<PlatformId, PlatformMeta> = {
+  tiktok: { label: 'TikTok', accent: 'text-cyan-500', border: 'border-cyan-500/20', bg: 'bg-cyan-500/10 border-cyan-500/20', urlField: 'tiktok_url', hint: 'Paste your TikTok profile URL', placeholder: 'https://www.tiktok.com/@your-handle' },
+  instagram: { label: 'Instagram', accent: 'text-pink-500', border: 'border-pink-500/20', bg: 'bg-pink-500/10 border-pink-500/20', urlField: 'instagram_url', hint: 'Paste your Instagram profile URL', placeholder: 'https://www.instagram.com/your-handle/' },
   spotify: {
     label: 'Spotify',
     accent: 'text-green-400',
@@ -83,6 +87,9 @@ interface StatTile {
 function statTiles(platform: PlatformId, snap: Snapshot): StatTile[] {
   const s = snap.stats ?? {}
   switch (platform) {
+    case 'tiktok':
+    case 'instagram':
+      return [{ label: 'Followers', value: s.followers }, { label: 'Views', value: s.views }, { label: 'Likes', value: s.likes }]
     case 'spotify':
       return [
         { label: 'Monthly Listeners', value: s.monthlyListeners as number | null },
@@ -168,11 +175,8 @@ export function PlatformDataCard({ userId, platform }: { userId: string; platfor
     setFetching(true)
     setError(null)
     try {
-      const res = await fetch('/.netlify/functions/platform-fetch', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, url: submitUrl }),
-      })
+      const res = await platformRequest('platform-fetch', { userId, url: submitUrl, expectedPlatform: platform })
+      if (!res.ok) throw new Error('Sign in required')
       const data = await res.json()
       if (!data.ok || !data.data) {
         setError(data.message ?? 'Could not fetch.')
@@ -192,8 +196,8 @@ export function PlatformDataCard({ userId, platform }: { userId: string; platfor
           setError(`Stored snapshot, but: ${data.warnings.join(' · ')}`)
         }
       }
-    } catch {
-      setError('Network error — try again.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Network error — try again.')
     } finally {
       setFetching(false)
     }
@@ -201,7 +205,7 @@ export function PlatformDataCard({ userId, platform }: { userId: string; platfor
 
   if (loading) {
     return (
-      <div className={`bg-[var(--dash-card-alt)] border ${meta.border} rounded-3xl p-8 flex items-center justify-center`}>
+      <div id={platform} className={`bg-[var(--dash-card-alt)] border ${meta.border} rounded-3xl p-8 flex items-center justify-center`}>
         <Loader2 size={16} className={`${meta.accent} opacity-60 animate-spin`} />
       </div>
     )
@@ -210,7 +214,7 @@ export function PlatformDataCard({ userId, platform }: { userId: string; platfor
   const tiles = latest ? statTiles(platform, latest) : []
 
   return (
-    <div className={`bg-[var(--dash-card-alt)] border ${meta.border} rounded-3xl p-6 backdrop-blur-xl`}>
+    <div id={platform} className={`bg-[var(--dash-card-alt)] border ${meta.border} rounded-3xl p-6 backdrop-blur-xl`}>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-3 min-w-0">
@@ -255,18 +259,15 @@ export function PlatformDataCard({ userId, platform }: { userId: string; platfor
             className="flex-1 bg-transparent text-[rgb(var(--dash-fg))] text-xs font-medium placeholder:text-[rgba(var(--dash-fg),0.35)] outline-none min-w-0"
           />
         </div>
-        <button
-          onClick={() => url.trim() && syncNow(url.trim())}
-          disabled={!url.trim() || fetching}
-          className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all flex-shrink-0 ${
-            url.trim()
-              ? `${meta.bg} ${meta.accent} border hover:scale-[1.02]`
-              : 'bg-[rgba(var(--dash-fg),0.05)] text-[rgba(var(--dash-fg),0.46)] cursor-not-allowed'
-          }`}
+        <Button
+          onPress={() => url.trim() && void syncNow(url.trim())}
+          isDisabled={!url.trim() || fetching}
+          variant="secondary"
+          className={`shrink-0 font-black uppercase tracking-widest text-[10px] ${url.trim() ? meta.accent : ''}`}
         >
           {fetching ? <Loader2 size={11} className="animate-spin" /> : savedUrl === url ? <RefreshCw size={11} /> : <Check size={11} />}
           {fetching ? 'Fetching' : savedUrl === url && savedUrl ? 'Re-sync' : 'Sync'}
-        </button>
+        </Button>
       </div>
 
       {/* Error */}

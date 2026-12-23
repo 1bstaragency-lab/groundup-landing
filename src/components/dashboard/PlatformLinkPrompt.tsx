@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Link2, Check, Loader2, Music2, ChevronRight } from 'lucide-react'
+import { platformRequest } from '../../lib/platformSync'
 import { supabase } from '../../lib/supabaseClient'
 import { GOLDD } from '../../lib/brand-tokens'
 import { INK, DIM, FAINT, CARD } from '../../lib/dashboard-theme'
@@ -102,11 +103,7 @@ export function PlatformLinkPrompt({ userId }: Props) {
     await Promise.all(
       entries.map(async (e) => {
         try {
-          const res = await fetch('/.netlify/functions/platform-fetch', {
-            method:  'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId, url: e.url }),
-          })
+          const res = await platformRequest('platform-fetch', { userId, url: e.url })
           const data = await res.json()
           setStatuses(prev => ({
             ...prev,

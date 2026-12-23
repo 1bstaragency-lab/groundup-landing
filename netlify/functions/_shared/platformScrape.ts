@@ -12,7 +12,7 @@ const UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36'
 
-export type Platform = 'spotify' | 'soundcloud' | 'youtube'
+export type Platform = 'spotify' | 'soundcloud' | 'youtube' | 'tiktok' | 'instagram'
 
 export interface ScrapeResult {
   platform:     Platform
@@ -28,22 +28,24 @@ export interface ScrapeResult {
 
 export function detectPlatform(url: string): { platform: Platform; profileId: string } | null {
   const u = url.trim()
-
-  let m = u.match(/(?:spotify[.:](?:com\/(?:[a-z-]+\/)?)?artist[/:])([a-zA-Z0-9]{16,32})/i)
-  if (m) return { platform: 'spotify', profileId: m[1] }
-
-  m = u.match(/soundcloud\.com\/([a-z0-9_\-.]+)(?:\/|$|\?)/i)
-  if (m && !['discover', 'search', 'stream', 'you'].includes(m[1].toLowerCase())) {
-    return { platform: 'soundcloud', profileId: m[1] }
+  let parsed: URL
+  try { parsed = new URL(u) } catch { return null }
+  if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.port) return null
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '')
+  const parts = parsed.pathname.split('/').filter(Boolean)
+  if (host === 'open.spotify.com' && parts[0] === 'artist' && /^[a-zA-Z0-9]{16,32}$/.test(parts[1] ?? ''))
+    return { platform: 'spotify', profileId: parts[1] }
+  if (host === 'soundcloud.com' && /^[a-zA-Z0-9_.-]+$/.test(parts[0] ?? '') && !['discover','search','stream','you'].includes(parts[0].toLowerCase()))
+    return { platform: 'soundcloud', profileId: parts[0] }
+  if (host === 'youtube.com') {
+    if (parts[0] === 'channel' && /^UC[a-zA-Z0-9_-]+$/.test(parts[1] ?? '')) return { platform: 'youtube', profileId: parts[1] }
+    if (/^@[a-zA-Z0-9_.-]+$/.test(parts[0] ?? '')) return { platform: 'youtube', profileId: parts[0] }
+    if (['c','user'].includes(parts[0]) && /^[a-zA-Z0-9_-]+$/.test(parts[1] ?? '')) return { platform: 'youtube', profileId: '@' + parts[1] }
   }
-
-  // YouTube — channel (/channel/UCxxx), handle (/@xxx), legacy (/c/xxx, /user/xxx)
-  m = u.match(/youtube\.com\/channel\/(UC[a-zA-Z0-9_-]+)/i)
-  if (m) return { platform: 'youtube', profileId: m[1] }
-  m = u.match(/youtube\.com\/@([a-zA-Z0-9_.-]+)/i)
-  if (m) return { platform: 'youtube', profileId: `@${m[1]}` }
-  m = u.match(/youtube\.com\/(?:c|user)\/([a-zA-Z0-9_-]+)/i)
-  if (m) return { platform: 'youtube', profileId: `@${m[1]}` }
+  if (host === 'tiktok.com' && /^@[a-zA-Z0-9_.]+$/.test(parts[0] ?? '') && parts.length === 1)
+    return { platform: 'tiktok', profileId: parts[0].slice(1) }
+  if (host === 'instagram.com' && /^[a-zA-Z0-9_.]+$/.test(parts[0] ?? '') && parts.length === 1 && !['accounts','explore','reels','p','stories','direct'].includes(parts[0].toLowerCase()))
+    return { platform: 'instagram', profileId: parts[0] }
 
   return null
 }
@@ -58,6 +60,12 @@ function parseMeta(html: string): Record<string, string> {
   while ((m = re1.exec(html))) out[m[1]] = m[2]
   while ((m = re2.exec(html))) out[m[2]] = m[1]
   return out
+}
+
+async function publicHtml(url: string): Promise<string> {
+  const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9' }, signal: AbortSignal.timeout(12000) })
+  if (!res.ok) throw new Error('Public page unavailable')
+  return res.text()
 }
 
 /**
@@ -78,7 +86,7 @@ async function htmlOf(url: string): Promise<string> {
   if (process.env.JINA_API_KEY) {
     headers['Authorization'] = `Bearer ${process.env.JINA_API_KEY}`
   }
-  const res = await fetch(jinaUrl, { headers })
+  const res = await fetch(jinaUrl, { headers, signal: AbortSignal.timeout(12000) })
   if (!res.ok) {
     console.warn(`[htmlOf] Jina returned ${res.status} for ${url} — falling back to direct fetch`)
     // Best-effort fallback (likely returns minimal HTML but at least we try)
@@ -101,7 +109,8 @@ async function markdownOf(url: string): Promise<string> {
   if (process.env.JINA_API_KEY) {
     headers['Authorization'] = `Bearer ${process.env.JINA_API_KEY}`
   }
-  const res = await fetch(jinaUrl, { headers })
+  const res = await fetch(jinaUrl, { headers, signal: AbortSignal.timeout(12000) })
+  if (!res.ok) throw new Error('Public reader unavailable')
   return res.text()
 }
 
@@ -256,16 +265,19 @@ export async function scrapeSpotify(profileId: string): Promise<ScrapeResult> {
   let trackNames: string[] = []
   let trackImages: Array<string | null> = []
   try {
-    const [html, md] = await Promise.all([
-      htmlOf(`https://open.spotify.com/artist/${profileId}`),
-      markdownOf(`https://open.spotify.com/artist/${profileId}`),
-    ])
+    const url = `https://open.spotify.com/artist/${profileId}`
+    let html = await publicHtml(url).catch(() => '')
+    if (!/[\d,.]+[KMB]?\s+monthly listeners/i.test(html)) {
+      const fallback = await fetch(url, { signal: AbortSignal.timeout(12000) }).then(r => r.ok ? r.text() : '').catch(() => '')
+      if (fallback.length > 0) html = fallback
+    }
+    const md = ''
     const meta = parseMeta(html)
     rawMeta = meta
 
     // Monthly listeners — rendered into HTML by Spotify's React app
-    const ml = html.match(/([\d,]+)\s+monthly\s+listeners/i)
-    if (ml) monthlyListeners = parseInt(ml[1].replace(/,/g, ''), 10)
+    const ml = html.match(/([\d,.]+[KMB]?)\s+monthly\s+listeners/i)
+    if (ml) monthlyListeners = parseHumanNumber(ml[1])
 
     // Artist name from <title>
     const titleMatch = html.match(/<title>([^|<]+)\s*\|\s*Spotify<\/title>/i)
@@ -451,7 +463,26 @@ export async function scrapeYouTube(profileId: string): Promise<ScrapeResult> {
 
   // ─── Path 1: Jina-rendered channel page ───────────────────────────────
   try {
-    const md = await markdownOf(url)
+    const html = await publicHtml(url).catch(() => '')
+    // The channel header contains the channel's own count. Ignore recommendations.
+    const initial = html.match(/var ytInitialData = (\{.*?\});(?:<\/script>|\s)/s)?.[1]
+    if (initial) {
+      const data = JSON.parse(initial)
+      const metadata = data.metadata?.channelMetadataRenderer
+      if (metadata?.title) displayName = metadata.title
+      const header = JSON.stringify(data.header ?? {})
+      const count = header.match(/([\d.,]+[KMB]?)\s+subscribers?/i)
+      if (count) stats.subscribers = parseHumanNumber(count[1])
+      const videos = header.match(/([\d,]+)\s+videos?/i)
+      if (videos) stats.videos = parseHumanNumber(videos[1])
+    }
+    if (stats.subscribers === null && profileId.startsWith('@')) {
+      const clean = html.replace(/[\u200e\u200f\u2066-\u2069]/g, '')
+      const handle = profileId.replace(/[.*+?^${}()|[\]\\]/g, '\$&')
+      const count = clean.match(new RegExp(handle + '[^\\w]{0,20}([\\d.,]+[KMB]?)\\s+subscribers?', 'i'))
+      if (count) stats.subscribers = parseHumanNumber(count[1])
+    }
+    const md = await markdownOf(url).catch(() => '')
 
     // Channel name from `Title: NAME - YouTube`
     const t = md.match(/^Title:\s*(.+?)\s*-\s*YouTube/im)
@@ -459,11 +490,11 @@ export async function scrapeYouTube(profileId: string): Promise<ScrapeResult> {
 
     // Subscribers — "X.XM subscribers"
     const subs = md.match(/([\d.,]+[KMB]?)\s+subscribers?/i)
-    if (subs) stats.subscribers = parseHumanNumber(subs[1])
+    if (subs && stats.subscribers === null) stats.subscribers = parseHumanNumber(subs[1])
 
     // Video count — "X videos"
     const vids = md.match(/(\d[\d,]*)\s+videos?(?:\s|<|$)/i)
-    if (vids) stats.videos = parseInt(vids[1].replace(/,/g, ''), 10)
+    if (vids && stats.videos === null) stats.videos = parseInt(vids[1].replace(/,/g, ''), 10)
 
     // Total views — "X,XXX,XXX views" (often appears in About tab)
     const views = md.match(/([\d,]+)\s+views?\s*$/im)
@@ -508,8 +539,50 @@ export async function scrapeYouTube(profileId: string): Promise<ScrapeResult> {
   }
 }
 
+// Read only public profile pages. Social platforms may hide counts or block readers.
+export function parseSocialProfile(text: string): Record<string, number | null> {
+  const count = '([\\d][\\d,.]*\\s*[KMB]?)'
+  const read = (label: string) => {
+    const match = text.match(new RegExp(count + '\\s*' + label + '\\b', 'i'))
+    return match ? parseHumanNumber(match[1]) : null
+  }
+  return { followers: read('followers'), views: read('views'), likes: read('likes'), following: read('following') }
+}
+
+async function scrapeSocial(platform: 'tiktok' | 'instagram', profileId: string): Promise<ScrapeResult> {
+  const url = platform === 'tiktok' ? `https://www.tiktok.com/@${profileId}` : `https://www.instagram.com/${profileId}/`
+  let stats: Record<string, number | null> = { followers: null, views: null, likes: null, following: null }
+  const html = await publicHtml(url).catch(() => '')
+  if (platform === 'tiktok') {
+    const payload = html.match(/<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)<\/script>/s)?.[1]
+    if (payload) {
+      const detail = JSON.parse(payload).__DEFAULT_SCOPE__?.['webapp.user-detail']?.userInfo
+      if (detail?.user?.uniqueId?.toLowerCase() === profileId.toLowerCase()) {
+        const s = detail.statsV2 ?? detail.stats ?? {}
+        const number = (v: unknown) => v != null && Number.isFinite(Number(v)) ? Number(v) : null
+        stats = { followers: number(s.followerCount), following: number(s.followingCount), likes: number(s.heartCount), videos: number(s.videoCount) }
+      }
+    }
+  } else {
+    const description = parseMeta(html)['og:description'] ?? ''
+    stats = parseSocialProfile(description)
+  }
+  // Reader output can contain suggested accounts. Only parse the profile's own
+  // description, which explicitly identifies the requested handle.
+  if (stats.followers === null) {
+    const md = await markdownOf(url).catch(() => '')
+    const title = md.split('Markdown Content:')[0] ?? ''
+    if (title.toLowerCase().includes(profileId.toLowerCase()) && !/login|captcha|something went wrong/i.test(title)) {
+      const description = title.match(/^Description:\s*(.+)$/im)?.[1] ?? ''
+      stats = { ...stats, ...Object.fromEntries(Object.entries(parseSocialProfile(description)).filter(([, v]) => v !== null)) }
+    }
+  }
+  return { platform, profileId, displayName: profileId, stats, topItems: [], imageUrl: null, rawMeta: { source: url } }
+}
+
 export async function scrapeByPlatform(platform: Platform, profileId: string): Promise<ScrapeResult> {
-  return platform === 'spotify'    ? scrapeSpotify(profileId)
-       : platform === 'soundcloud' ? scrapeSoundCloud(profileId)
-       :                             scrapeYouTube(profileId)
+  if (platform === 'spotify') return scrapeSpotify(profileId)
+  if (platform === 'soundcloud') return scrapeSoundCloud(profileId)
+  if (platform === 'youtube') return scrapeYouTube(profileId)
+  return scrapeSocial(platform, profileId)
 }
