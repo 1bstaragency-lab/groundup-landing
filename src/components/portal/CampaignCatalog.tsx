@@ -164,9 +164,9 @@ export function CampaignCatalog({ catalog, error, onRetry, selectedKeys, onAdd, 
               <span aria-hidden className="text-[var(--channel)]">{THEMES[platform.id].icon}</span>
               <span className="flex-1">{platform.label}</span><ChevronDown size={16} className="-rotate-90 text-white/50"/>
             </span>
-            <span className="block text-xs text-white/60 mt-1.5">
+            {platform.id === 'strategy' ? <span className="block text-xs text-white/60 mt-1.5 italic">(Instagram / TikTok / YouTube / Spotify)</span> : <span className="block text-xs text-white/60 mt-1.5">
               {creators.length} accounts · {measured.length ? fmtCompact(reach) + ' combined followers' : 'Reach unavailable'} · {bundles.length} bundles
-            </span>
+            </span>}
           </button>;
         })}
       </div>}

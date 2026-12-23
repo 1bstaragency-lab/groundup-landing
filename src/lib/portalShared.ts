@@ -45,7 +45,7 @@ export const CATALOG_SECTIONS = [
   { id: 'spotify',    label: 'Spotify',  noun: 'playlists', blurb: 'Independent curators and playlists to pitch your record to.' },
   { id: 'youtube',    label: 'YouTube',            noun: 'channels',  blurb: 'Channels for premieres, reactions and features.' },
   { id: 'soundcloud', label: 'SoundCloud',         noun: 'accounts',  blurb: 'Reposts and placements with underground tastemakers.' },
-  { id: 'strategy',   label: 'Ads & strategy',     noun: 'services',  blurb: 'Paid ads, content and planning run by our team.' },
+  { id: 'strategy',   label: 'Ads + Strategy',     noun: 'services',  blurb: 'Paid ads, content and planning run by our team.' },
 ] as const;
 
 export type CatalogSection = (typeof CATALOG_SECTIONS)[number]['id'];
