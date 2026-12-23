@@ -172,14 +172,22 @@
 .portal-channel-select-label, .portal-channel-select { display: none; }
 
 @media (max-width: 767px) {
+  html:has(.portal-page), body:has(.portal-page), #root:has(.portal-page) {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
   .portal-page, .portal-main, .campaign-builder { width: 100%; min-width: 0; max-width: 100%; }
-  .portal-page { overflow-x: clip; }
+  .portal-page { overflow-x: clip; overflow-wrap: anywhere; }
+  .portal-page *, .portal-page *::before, .portal-page *::after { box-sizing: border-box; }
   .portal-page > header { padding: 10px 16px; }
   .portal-page > header > div { gap: 12px; }
-  .portal-main { padding: 16px 14px 24px; }
-  .portal-dashboard-heading { display: block; margin-bottom: 12px; }
-  .portal-dashboard-heading h1 { font-size: clamp(25px, 7vw, 34px); line-height: 1.05; }
-  .portal-dashboard-heading > nav { width: fit-content; max-width: 100%; margin-top: 8px; }
+  .portal-main { padding: 16px 14px 24px; margin-inline: auto; }
+  .portal-dashboard-heading { display: block; margin-bottom: 12px; text-align: center; }
+  .portal-dashboard-heading h1 { font-size: clamp(24px, 6.5vw, 32px); line-height: 1.12; }
+  .portal-dashboard-heading > div > div { justify-content: center; }
+  .portal-dashboard-heading > nav { width: fit-content; max-width: 100%; margin: 8px auto 0; }
   .portal-dashboard-heading > nav button { padding-inline: 10px; gap: 5px; }
   .portal-overview { margin-bottom: 14px; }
   .portal-overview > div { padding: 10px 12px; border-radius: 12px; }
@@ -187,10 +195,10 @@
   .portal-overview > div p:first-child { font-size: 18px; }
   .portal-overview > div p:last-child { letter-spacing: .06em; }
   .campaign-builder { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .campaign-cover { padding: 14px; margin-bottom: 12px; }
+  .campaign-cover { padding: 14px; margin-bottom: 12px; text-align: center; }
   .campaign-cover .channel-shelf { display: none; }
   .campaign-cover-heading { padding: 0; }
-  .campaign-cover-heading h2 { margin: 5px 0; font-size: clamp(24px, 7vw, 36px); }
+  .campaign-cover-heading h2 { margin: 5px 0; font-size: clamp(21px, 6.5vw, 34px); }
   .campaign-cover-heading > p:last-child { font-size: 13px; }
   .portal-channel-select-label, .portal-channel-select { display: block; }
   .portal-channel-select-label { color: #bbb; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
@@ -198,4 +206,10 @@
   .portal-channel-buttons, .portal-channel-all, .portal-channel-help { display: none; }
   .campaign-mobile-action { inset-inline: 12px; bottom: max(8px, env(safe-area-inset-bottom, 0px)); border-radius: 14px; }
   .campaign-builder { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+  .campaign-builder > div, .campaign-builder > aside, .campaign-builder section { min-width: 0; max-width: 100%; }
+  #portal-catalog h2, #portal-catalog h3, #portal-catalog > p,
+  #your-campaign > div:first-child { text-align: center; }
+  #your-campaign > div:first-child { flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .campaign-assistant-trigger { min-width: 0; }
+  .campaign-assistant-trigger > span:nth-child(2) { min-width: 0; }
 }
