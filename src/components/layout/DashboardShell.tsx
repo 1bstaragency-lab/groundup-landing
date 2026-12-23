@@ -179,7 +179,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
       </aside>
 
       {/* ── Main content ───────────────────────────────────── */}
-      <main className="flex-1 flex flex-col relative overflow-hidden min-w-0">
+      <main className="flex-1 flex flex-col relative overflow-hidden min-w-0 min-h-0">
         {/* Header */}
         <header className="h-16 lg:h-20 flex items-center justify-between px-4 lg:px-10 backdrop-blur-md relative z-40 shrink-0" style={{ borderBottom: `1px solid ${FAINT}`, background: 'rgba(var(--dash-fg-inv), 0.7)' }}>
           {/* Mobile: logo */}
@@ -276,7 +276,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
         </header>
 
         {/* Content — extra bottom padding on mobile for the nav bar */}
-        <div className="flex-1 overflow-y-auto px-4 py-5 lg:px-8 lg:py-8 pb-24 lg:pb-8 relative">
+        <div data-lenis-prevent className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-4 py-5 lg:px-8 lg:py-8 pb-24 lg:pb-8 relative">
           <motion.div
             key={activeTab}
             initial={{ opacity: 0, y: 8 }}

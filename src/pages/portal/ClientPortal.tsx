@@ -79,7 +79,7 @@ export default function ClientPortal({ embedded = false }: { embedded?: boolean 
   if (user?.mustChangePassword) return <Navigate to="/reset-password" replace />;
 
   return (
-    <div className={embedded ? "portal-page rounded-3xl bg-black text-white overflow-hidden" : "portal-page min-h-screen bg-black text-white"}>
+    <div className={embedded ? "portal-page rounded-3xl bg-black text-white" : "portal-page min-h-screen bg-black text-white"}>
       {!embedded && <header className="px-5 sm:px-8 py-4 border-b border-white/5 flex items-center justify-between sticky top-0 z-30 bg-black/85 backdrop-blur">
         <a href="/" aria-label="GrounduP home"><img src="/logo.webp" alt="GrounduP" className="h-8 w-auto" /></a>
         <div className="flex items-center gap-4">
