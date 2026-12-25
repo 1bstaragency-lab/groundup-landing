@@ -1,3 +1,7 @@
+# GrounduP Expo beta only. Existing static files take precedence.
+/live    /live/index.html    200
+/live/*  /live/index.html    200
+
 # Real app (Expo web build) lives under /mvp — deep links + refreshes
 /mvp/*    /mvp/index.html    200
 
